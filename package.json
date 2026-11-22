@@ -10,8 +10,11 @@
     "build": "ng build",
     "prewatch": "node scripts/set-env.mjs",
     "watch": "ng build --watch --configuration development",
+    "pretest": "node scripts/set-env.mjs",
     "test": "ng test",
+    "pretest:ci": "node scripts/set-env.mjs",
     "test:ci": "ng test --watch=false",
+    "prelint": "node scripts/set-env.mjs",
     "lint": "ng lint"
   },
   "private": true,
