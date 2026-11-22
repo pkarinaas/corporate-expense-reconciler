@@ -70,6 +70,10 @@ web_modules/
 .env.*
 !.env.example
 
+# Enviroments files
+src/environments/environment.ts
+src/environments/environment.development.ts
+
 # parcel-bundler cache (https://parceljs.org/)
 .cache
 .parcel-cache
