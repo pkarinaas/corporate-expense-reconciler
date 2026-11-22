@@ -1,0 +1,32 @@
+<div class="shell-layout">
+  <header class="shell-header">
+    <div class="shell-bar">
+      <span class="shell-brand">Rendición de Gastos</span>
+
+      <nav class="shell-nav" aria-label="Navegación principal">
+        @for (item of navItems; track item.path) {
+          <a
+            class="nav-link"
+            [routerLink]="item.path"
+            routerLinkActive="nav-link-active"
+          >
+            {{ item.label }}
+          </a>
+        }
+      </nav>
+
+      <button
+        type="button"
+        class="signout-button"
+        [disabled]="isLoading()"
+        (click)="onSignOut()"
+      >
+        Cerrar sesión
+      </button>
+    </div>
+  </header>
+
+  <main class="shell-content">
+    <router-outlet />
+  </main>
+</div>

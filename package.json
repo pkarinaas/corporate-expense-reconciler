@@ -1,0 +1,44 @@
+{
+  "name": "corporate-expense-reconciler",
+  "version": "0.0.0",
+  "scripts": {
+    "ng": "ng",
+    "env": "node scripts/set-env.mjs",
+    "prestart": "node scripts/set-env.mjs",
+    "start": "ng serve",
+    "prebuild": "node scripts/set-env.mjs",
+    "build": "ng build",
+    "prewatch": "node scripts/set-env.mjs",
+    "watch": "ng build --watch --configuration development",
+    "test": "ng test",
+    "test:ci": "ng test --watch=false",
+    "lint": "ng lint"
+  },
+  "private": true,
+  "packageManager": "npm@12.0.2",
+  "dependencies": {
+    "@angular/common": "^22.1.0",
+    "@angular/compiler": "^22.1.0",
+    "@angular/core": "^22.1.0",
+    "@angular/forms": "^22.1.0",
+    "@angular/platform-browser": "^22.1.0",
+    "@angular/router": "^22.1.0",
+    "@angular/service-worker": "^22.1.0",
+    "@supabase/supabase-js": "^2.119.2",
+    "rxjs": "~7.8.0",
+    "tslib": "^2.3.0"
+  },
+  "devDependencies": {
+    "@angular/build": "^22.1.5",
+    "@angular/cli": "^22.1.5",
+    "@angular/compiler-cli": "^22.1.0",
+    "@eslint/js": "^10.0.1",
+    "angular-eslint": "22.8.0",
+    "eslint": "^10.14.0",
+    "jsdom": "^28.0.0",
+    "prettier": "^3.8.1",
+    "typescript": "~6.0.2",
+    "typescript-eslint": "8.72.2",
+    "vitest": "^4.0.8"
+  }
+}
