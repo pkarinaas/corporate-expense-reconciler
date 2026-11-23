@@ -4,6 +4,29 @@
     <a routerLink="/capture" class="new-expense-btn">+ Nuevo gasto</a>
   </header>
 
+  <div class="view-tabs" role="tablist" aria-label="Vistas de gastos y caja chica">
+    <button
+      type="button"
+      role="tab"
+      class="chip-btn"
+      [class.chip-btn-active]="activeTab() === 'expenses'"
+      [attr.aria-selected]="activeTab() === 'expenses'"
+      (click)="selectTab('expenses')"
+    >
+      Comprobantes
+    </button>
+    <button
+      type="button"
+      role="tab"
+      class="chip-btn"
+      [class.chip-btn-active]="activeTab() === 'petty_cash'"
+      [attr.aria-selected]="activeTab() === 'petty_cash'"
+      (click)="selectTab('petty_cash')"
+    >
+      Caja chica
+    </button>
+  </div>
+
   <section class="card filters-card" aria-label="Filtros de gastos">
     <div class="filters-grid">
       <div class="filter-field">
@@ -36,63 +59,76 @@
         <p class="date-range-error" role="alert">{{ rangeError }}</p>
       }
 
-      <div class="filter-field filter-field-search">
-        <label class="field-label" for="expenses-search-filter">Buscar</label>
-        <input
-          id="expenses-search-filter"
-          type="search"
-          class="field-input"
-          [value]="searchQuery()"
-          placeholder="Buscar por comercio, concepto o comprobante..."
-          (input)="onSearchInput($event)"
-        />
-      </div>
+      @if (activeTab() === 'expenses') {
+        <div class="filter-field filter-field-search">
+          <label class="field-label" for="expenses-search-filter">Buscar</label>
+          <input
+            id="expenses-search-filter"
+            type="search"
+            class="field-input"
+            [value]="searchQuery()"
+            placeholder="Buscar por comercio, concepto o comprobante..."
+            (input)="onSearchInput($event)"
+          />
+        </div>
+      }
     </div>
 
-    <div class="filter-chips" role="group" aria-label="Filtrar por medio de pago">
-      <button
-        type="button"
-        class="chip-btn"
-        [class.chip-btn-active]="selectedPaymentFilter() === 'all'"
-        [attr.aria-pressed]="selectedPaymentFilter() === 'all'"
-        (click)="selectPaymentFilter('all')"
-      >
-        Todos
-      </button>
-      <button
-        type="button"
-        class="chip-btn"
-        [class.chip-btn-active]="selectedPaymentFilter() === 'credit_card'"
-        [attr.aria-pressed]="selectedPaymentFilter() === 'credit_card'"
-        (click)="selectPaymentFilter('credit_card')"
-      >
-        Tarjeta
-      </button>
-      <button
-        type="button"
-        class="chip-btn"
-        [class.chip-btn-active]="selectedPaymentFilter() === 'cash'"
-        [attr.aria-pressed]="selectedPaymentFilter() === 'cash'"
-        (click)="selectPaymentFilter('cash')"
-      >
-        Efectivo
-      </button>
-    </div>
+    @if (activeTab() === 'expenses') {
+      <div class="filter-chips" role="group" aria-label="Filtrar por medio de pago">
+        <button
+          type="button"
+          class="chip-btn"
+          [class.chip-btn-active]="selectedPaymentFilter() === 'all'"
+          [attr.aria-pressed]="selectedPaymentFilter() === 'all'"
+          (click)="selectPaymentFilter('all')"
+        >
+          Todos
+        </button>
+        <button
+          type="button"
+          class="chip-btn"
+          [class.chip-btn-active]="selectedPaymentFilter() === 'credit_card'"
+          [attr.aria-pressed]="selectedPaymentFilter() === 'credit_card'"
+          (click)="selectPaymentFilter('credit_card')"
+        >
+          Tarjeta
+        </button>
+        <button
+          type="button"
+          class="chip-btn"
+          [class.chip-btn-active]="selectedPaymentFilter() === 'cash'"
+          [attr.aria-pressed]="selectedPaymentFilter() === 'cash'"
+          (click)="selectPaymentFilter('cash')"
+        >
+          Efectivo
+        </button>
+      </div>
+    }
   </section>
 
+  @if (activeTab() === 'petty_cash') {
+    <app-petty-cash-section
+      [fromDate]="fromDate()"
+      [toDate]="toDate()"
+      [cashExpensesTotal]="totalCashExpensesInRange()"
+      [dateRangeError]="dateRangeError()"
+    />
+  } @else {
+
   <section class="summary-grid" aria-label="Resumen mensual">
-    <article class="summary-card summary-card-primary">
+    <article class="card summary-card summary-card-primary">
       <span class="summary-label">Total del período</span>
       <strong class="summary-amount summary-amount-primary">{{ summary().formattedTotal }}</strong>
       <span class="summary-meta">{{ summary().countLabel }}</span>
     </article>
 
-    <article class="summary-card">
+    <article class="card summary-card">
       <span class="summary-label">Tarjeta de crédito</span>
       <strong class="summary-amount">{{ summary().formattedCreditCard }}</strong>
     </article>
 
-    <article class="summary-card">
+    <article class="card summary-card">
       <span class="summary-label">Efectivo</span>
       <strong class="summary-amount">{{ summary().formattedCash }}</strong>
     </article>
@@ -103,7 +139,7 @@
   }
 
   @if (isLoading()) {
-    <div class="skeleton-list" role="status" aria-label="Cargando gastos">
+    <div class="expenses-list" role="status" aria-label="Cargando gastos">
       <div class="skeleton-card"></div>
       <div class="skeleton-card"></div>
       <div class="skeleton-card"></div>
@@ -111,7 +147,7 @@
   } @else if (loadError(); as error) {
     <div class="alert alert-error" role="alert">
       <span>{{ error }}</span>
-      <button type="button" class="btn-retry" (click)="retryLoad()">Reintentar</button>
+      <button type="button" class="btn-outline" (click)="retryLoad()">Reintentar</button>
     </div>
   } @else if (filteredItems().length === 0) {
     <section class="card empty-state">
@@ -203,14 +239,15 @@
     />
   }
 
-  @if (deletingExpense(); as targetDelete) {
-    <app-expense-delete-modal
-      [expense]="targetDelete"
-      [formattedAmount]="deletingFormattedAmount()"
-      [isDeleting]="isDeleting()"
-      [errorMessage]="deleteError()"
-      (confirmed)="confirmDeleteExpense()"
-      (closed)="closeDeleteModal()"
-    />
+    @if (deletingExpense(); as targetDelete) {
+      <app-expense-delete-modal
+        [expense]="targetDelete"
+        [formattedAmount]="deletingFormattedAmount()"
+        [isDeleting]="isDeleting()"
+        [errorMessage]="deleteError()"
+        (confirmed)="confirmDeleteExpense()"
+        (closed)="closeDeleteModal()"
+      />
+    }
   }
 </section>

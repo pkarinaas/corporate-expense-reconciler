@@ -16,6 +16,7 @@ import {
 import { ExpenseService } from '../../core/services/expense.service';
 import { ExpenseDeleteModal } from './components/expense-delete-modal/expense-delete-modal';
 import { ExpenseEditModal } from './components/expense-edit-modal/expense-edit-modal';
+import { PettyCashSection } from './components/petty-cash-section/petty-cash-section';
 import { ReceiptPreviewModal } from './components/receipt-preview-modal/receipt-preview-modal';
 import {
   formatArsCurrency,
@@ -26,6 +27,7 @@ import {
 } from './utils/expense-formatters';
 
 export type PaymentFilter = 'all' | PaymentMethod;
+export type ExpensesViewTab = 'expenses' | 'petty_cash';
 
 export interface ExpenseListItemView {
   readonly expense: Expense;
@@ -77,7 +79,13 @@ function sortExpensesDescending(items: readonly Expense[]): Expense[] {
  */
 @Component({
   selector: 'app-expenses-page',
-  imports: [RouterLink, ReceiptPreviewModal, ExpenseEditModal, ExpenseDeleteModal],
+  imports: [
+    RouterLink,
+    ReceiptPreviewModal,
+    ExpenseEditModal,
+    ExpenseDeleteModal,
+    PettyCashSection,
+  ],
   templateUrl: './expenses-page.html',
   styleUrl: './expenses-page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -90,6 +98,7 @@ export class ExpensesPage implements OnInit {
 
   private readonly initialRange = getCurrentMonthDateRange();
 
+  protected readonly activeTab = signal<ExpensesViewTab>('expenses');
   protected readonly fromDate = signal<string>(this.initialRange.fromDate);
   protected readonly toDate = signal<string>(this.initialRange.toDate);
   protected readonly selectedPaymentFilter = signal<PaymentFilter>('all');
@@ -189,8 +198,22 @@ export class ExpensesPage implements OnInit {
     return target ? formatArsCurrency(target.total_amount) : '';
   });
 
+  protected readonly totalCashExpensesInRange = computed(() => {
+    let total = 0;
+    for (const expense of this.expenses()) {
+      if (expense.payment_method === 'cash') {
+        total += expense.total_amount;
+      }
+    }
+    return Math.round(total * 100) / 100;
+  });
+
   ngOnInit(): void {
     void this.loadExpensesForRange(this.fromDate(), this.toDate());
+  }
+
+  protected selectTab(tab: ExpensesViewTab): void {
+    this.activeTab.set(tab);
   }
 
   protected onFromDateChange(event: Event): void {

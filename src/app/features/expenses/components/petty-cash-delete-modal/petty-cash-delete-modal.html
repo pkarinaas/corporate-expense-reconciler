@@ -1,0 +1,47 @@
+<div class="modal-overlay">
+  <button
+    type="button"
+    class="modal-backdrop-btn"
+    aria-label="Cerrar confirmación"
+    (click)="onClose()"
+  ></button>
+
+  <section class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="delete-adjustment-title">
+    <header class="modal-header">
+      <h2 id="delete-adjustment-title" class="modal-title">Eliminar movimiento</h2>
+      <button
+        type="button"
+        class="close-btn"
+        aria-label="Cerrar"
+        [disabled]="isDeleting()"
+        (click)="onClose()"
+      >
+        ✕
+      </button>
+    </header>
+
+    <p class="delete-description">
+      ¿Confirmás que querés eliminar el movimiento
+      <strong>{{ adjustment().concept }}</strong> por
+      <strong>{{ formattedAmount() }}</strong
+      >? Esta acción no se puede deshacer.
+    </p>
+
+    @if (errorMessage(); as error) {
+      <div class="alert-error" role="alert">{{ error }}</div>
+    }
+
+    <footer class="modal-footer">
+      <button type="button" class="btn-secondary" [disabled]="isDeleting()" (click)="onClose()">
+        Cancelar
+      </button>
+      <button type="button" class="btn-danger" [disabled]="isDeleting()" (click)="onConfirm()">
+        @if (isDeleting()) {
+          Eliminando...
+        } @else {
+          Eliminar movimiento
+        }
+      </button>
+    </footer>
+  </section>
+</div>

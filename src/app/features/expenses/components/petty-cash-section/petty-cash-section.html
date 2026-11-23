@@ -1,0 +1,133 @@
+<section class="petty-cash-section" aria-labelledby="petty-cash-section-title">
+  <section class="summary-grid" aria-label="Resumen de caja chica">
+    <article class="summary-card">
+      <span class="summary-label">Adelantos / Ajustes</span>
+      <strong class="summary-amount">{{ summary().formattedAdjustments }}</strong>
+    </article>
+
+    <article class="summary-card">
+      <span class="summary-label">Gastos en efectivo</span>
+      <strong class="summary-amount summary-amount-muted">{{ summary().formattedCashExpenses }}</strong>
+    </article>
+
+    <article class="summary-card summary-card-balance">
+      <span class="summary-label">Saldo de caja chica</span>
+      <strong
+        class="summary-amount summary-amount-balance"
+        [class.balance-positive]="summary().isPositiveOrZero"
+        [class.balance-negative]="!summary().isPositiveOrZero"
+      >
+        {{ summary().formattedBalance }}
+      </strong>
+      <span
+        class="balance-status"
+        [class.balance-positive]="summary().isPositiveOrZero"
+        [class.balance-negative]="!summary().isPositiveOrZero"
+      >
+        {{ summary().statusLabel }}
+      </span>
+    </article>
+  </section>
+
+  <header class="section-header">
+    <h2 id="petty-cash-section-title" class="section-title">Movimientos de caja chica</h2>
+    <button
+      type="button"
+      class="btn-primary"
+      [disabled]="dateRangeError() !== null"
+      (click)="openCreateModal()"
+    >
+      + Nuevo movimiento
+    </button>
+  </header>
+
+  @if (feedbackMessage(); as message) {
+    <div class="alert alert-success" role="status">{{ message }}</div>
+  }
+
+  @if (isLoading()) {
+    <div class="skeleton-list" role="status" aria-label="Cargando movimientos de caja chica">
+      <div class="skeleton-card"></div>
+      <div class="skeleton-card"></div>
+    </div>
+  } @else if (loadError(); as error) {
+    <div class="alert alert-error" role="alert">
+      <span>{{ error }}</span>
+      <button type="button" class="btn-outline" (click)="retryLoad()">Reintentar</button>
+    </div>
+  } @else if (adjustmentItems().length === 0) {
+    <section class="card empty-state">
+      <p class="empty-text">No hay movimientos de caja chica en este período.</p>
+      <button
+        type="button"
+        class="btn-primary"
+        [disabled]="dateRangeError() !== null"
+        (click)="openCreateModal()"
+      >
+        Registrar primer movimiento
+      </button>
+    </section>
+  } @else {
+    <div class="adjustments-list">
+      @for (item of adjustmentItems(); track item.adjustment.id) {
+        <article class="card adjustment-card">
+          <div class="adjustment-top-row">
+            <h3 class="adjustment-concept">{{ item.adjustment.concept }}</h3>
+            <span
+              class="adjustment-amount"
+              [class.amount-inflow]="item.isInflow"
+              [class.amount-outflow]="!item.isInflow"
+            >
+              {{ item.formattedAmount }}
+            </span>
+          </div>
+
+          <div class="adjustment-bottom-row">
+            <div class="meta-group">
+              <span class="meta-date">{{ item.formattedDate }}</span>
+              <span class="badge-type">{{ item.typeLabel }}</span>
+              @if (item.adjustment.provider_label) {
+                <span class="meta-provider">{{ item.adjustment.provider_label }}</span>
+              }
+            </div>
+
+            <div class="adjustment-actions">
+              <button type="button" class="action-btn" (click)="openEditModal(item.adjustment)">
+                Editar
+              </button>
+              <button
+                type="button"
+                class="action-btn action-btn-danger"
+                (click)="openDeleteModal(item.adjustment)"
+              >
+                Eliminar
+              </button>
+            </div>
+          </div>
+        </article>
+      }
+    </div>
+  }
+
+  @if (isFormModalOpen()) {
+    <app-petty-cash-form-modal
+      [adjustment]="editingAdjustment()"
+      [defaultDate]="defaultModalDate()"
+      [isSaving]="isSaving()"
+      [errorMessage]="formError()"
+      (saved)="saveAdjustment($event)"
+      (closed)="closeFormModal()"
+    />
+  }
+
+  @if (deletingAdjustment(); as targetDelete) {
+    <app-petty-cash-delete-modal
+      [adjustment]="targetDelete"
+      [formattedAmount]="deletingFormattedAmount()"
+      [isDeleting]="isDeleting()"
+      [errorMessage]="deleteError()"
+      (confirmed)="confirmDeleteAdjustment()"
+      (closed)="closeDeleteModal()"
+    />
+  }
+</section>
