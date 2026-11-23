@@ -1,0 +1,216 @@
+<section class="expenses-page" aria-labelledby="expenses-page-title">
+  <header class="page-header">
+    <h1 id="expenses-page-title" class="page-title">Mis gastos</h1>
+    <a routerLink="/capture" class="new-expense-btn">+ Nuevo gasto</a>
+  </header>
+
+  <section class="card filters-card" aria-label="Filtros de gastos">
+    <div class="filters-grid">
+      <div class="filter-field">
+        <label class="field-label" for="expenses-from-date">Desde</label>
+        <input
+          id="expenses-from-date"
+          type="date"
+          class="field-input"
+          [class.field-input-invalid]="dateRangeError() !== null"
+          [value]="fromDate()"
+          [attr.aria-invalid]="dateRangeError() !== null"
+          (change)="onFromDateChange($event)"
+        />
+      </div>
+
+      <div class="filter-field">
+        <label class="field-label" for="expenses-to-date">Hasta</label>
+        <input
+          id="expenses-to-date"
+          type="date"
+          class="field-input"
+          [class.field-input-invalid]="dateRangeError() !== null"
+          [value]="toDate()"
+          [attr.aria-invalid]="dateRangeError() !== null"
+          (change)="onToDateChange($event)"
+        />
+      </div>
+
+      @if (dateRangeError(); as rangeError) {
+        <p class="date-range-error" role="alert">{{ rangeError }}</p>
+      }
+
+      <div class="filter-field filter-field-search">
+        <label class="field-label" for="expenses-search-filter">Buscar</label>
+        <input
+          id="expenses-search-filter"
+          type="search"
+          class="field-input"
+          [value]="searchQuery()"
+          placeholder="Buscar por comercio, concepto o comprobante..."
+          (input)="onSearchInput($event)"
+        />
+      </div>
+    </div>
+
+    <div class="filter-chips" role="group" aria-label="Filtrar por medio de pago">
+      <button
+        type="button"
+        class="chip-btn"
+        [class.chip-btn-active]="selectedPaymentFilter() === 'all'"
+        [attr.aria-pressed]="selectedPaymentFilter() === 'all'"
+        (click)="selectPaymentFilter('all')"
+      >
+        Todos
+      </button>
+      <button
+        type="button"
+        class="chip-btn"
+        [class.chip-btn-active]="selectedPaymentFilter() === 'credit_card'"
+        [attr.aria-pressed]="selectedPaymentFilter() === 'credit_card'"
+        (click)="selectPaymentFilter('credit_card')"
+      >
+        Tarjeta
+      </button>
+      <button
+        type="button"
+        class="chip-btn"
+        [class.chip-btn-active]="selectedPaymentFilter() === 'cash'"
+        [attr.aria-pressed]="selectedPaymentFilter() === 'cash'"
+        (click)="selectPaymentFilter('cash')"
+      >
+        Efectivo
+      </button>
+    </div>
+  </section>
+
+  <section class="summary-grid" aria-label="Resumen mensual">
+    <article class="summary-card summary-card-primary">
+      <span class="summary-label">Total del período</span>
+      <strong class="summary-amount summary-amount-primary">{{ summary().formattedTotal }}</strong>
+      <span class="summary-meta">{{ summary().countLabel }}</span>
+    </article>
+
+    <article class="summary-card">
+      <span class="summary-label">Tarjeta de crédito</span>
+      <strong class="summary-amount">{{ summary().formattedCreditCard }}</strong>
+    </article>
+
+    <article class="summary-card">
+      <span class="summary-label">Efectivo</span>
+      <strong class="summary-amount">{{ summary().formattedCash }}</strong>
+    </article>
+  </section>
+
+  @if (successMessage(); as message) {
+    <div class="alert alert-success" role="status">{{ message }}</div>
+  }
+
+  @if (isLoading()) {
+    <div class="skeleton-list" role="status" aria-label="Cargando gastos">
+      <div class="skeleton-card"></div>
+      <div class="skeleton-card"></div>
+      <div class="skeleton-card"></div>
+    </div>
+  } @else if (loadError(); as error) {
+    <div class="alert alert-error" role="alert">
+      <span>{{ error }}</span>
+      <button type="button" class="btn-retry" (click)="retryLoad()">Reintentar</button>
+    </div>
+  } @else if (filteredItems().length === 0) {
+    <section class="card empty-state">
+      @if (hasActiveFilters()) {
+        <p class="empty-text">No encontramos gastos que coincidan con los filtros aplicados.</p>
+        <button type="button" class="btn-outline" (click)="clearFilters()">Limpiar filtros</button>
+      } @else {
+        <p class="empty-text">No hay gastos registrados en este período.</p>
+        <a routerLink="/capture" class="new-expense-btn">Cargar primer gasto</a>
+      }
+    </section>
+  } @else {
+    <div class="expenses-list">
+      @for (item of filteredItems(); track item.expense.id) {
+        <article class="card expense-card">
+          <div class="expense-top-row">
+            <h2 class="expense-merchant">{{ item.expense.merchant }}</h2>
+            <span class="expense-amount">{{ item.formattedAmount }}</span>
+          </div>
+
+          <p class="expense-meta">
+            <span>{{ item.expense.concept }}</span>
+            <span aria-hidden="true">·</span>
+            <span>{{ item.formattedDate }}</span>
+            @if (item.expense.receipt_number) {
+              <span aria-hidden="true">·</span>
+              <span>Comp. {{ item.expense.receipt_number }}</span>
+            }
+          </p>
+
+          <div class="expense-bottom-row">
+            <div class="badge-group">
+              <span
+                class="badge"
+                [class.badge-card]="item.expense.payment_method === 'credit_card'"
+                [class.badge-cash]="item.expense.payment_method === 'cash'"
+              >
+                {{ item.paymentLabel }}
+              </span>
+              <span class="badge" [class]="item.statusClass">
+                {{ item.statusLabel }}
+              </span>
+            </div>
+
+            <div class="expense-actions">
+              @if (item.expense.receipt_storage_path) {
+                <button
+                  type="button"
+                  class="action-btn"
+                  (click)="openReceiptPreview(item.expense)"
+                >
+                  Ver foto
+                </button>
+              }
+              <button type="button" class="action-btn" (click)="openEditModal(item.expense)">
+                Editar
+              </button>
+              <button
+                type="button"
+                class="action-btn action-btn-danger"
+                (click)="openDeleteModal(item.expense)"
+              >
+                Eliminar
+              </button>
+            </div>
+          </div>
+        </article>
+      }
+    </div>
+  }
+
+  @if (previewExpense(); as targetPreview) {
+    <app-receipt-preview-modal
+      [merchant]="targetPreview.merchant"
+      [imageUrl]="previewUrl()"
+      [isLoading]="isLoadingPreview()"
+      [errorMessage]="previewError()"
+      (closed)="closeReceiptPreview()"
+    />
+  }
+
+  @if (editingExpense(); as targetEdit) {
+    <app-expense-edit-modal
+      [expense]="targetEdit"
+      [isSaving]="isUpdating()"
+      [errorMessage]="editError()"
+      (saved)="saveExpenseEdit($event)"
+      (closed)="closeEditModal()"
+    />
+  }
+
+  @if (deletingExpense(); as targetDelete) {
+    <app-expense-delete-modal
+      [expense]="targetDelete"
+      [formattedAmount]="deletingFormattedAmount()"
+      [isDeleting]="isDeleting()"
+      [errorMessage]="deleteError()"
+      (confirmed)="confirmDeleteExpense()"
+      (closed)="closeDeleteModal()"
+    />
+  }
+</section>
