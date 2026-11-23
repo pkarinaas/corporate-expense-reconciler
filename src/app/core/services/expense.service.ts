@@ -1,0 +1,158 @@
+import { inject, Injectable } from '@angular/core';
+import {
+  CreateExpenseInput,
+  Expense,
+  ExtractedReceiptData,
+} from '../models/expense.model';
+import { AuthService } from './auth.service';
+import { SupabaseService } from './supabase.service';
+
+const RECEIPTS_BUCKET = 'receipts';
+const ISO_DATE_PREFIX_PATTERN = /^(\d{4})-(\d{2})-\d{2}$/;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Service handling AI receipt extraction and expense persistence in Supabase Storage and PostgreSQL.
+ */
+@Injectable({
+  providedIn: 'root',
+})
+export class ExpenseService {
+  private readonly supabaseService = inject(SupabaseService);
+  private readonly authService = inject(AuthService);
+
+  /**
+   * Calls the extract-receipt Edge Function to extract structured expense fields from a JPEG receipt.
+   */
+  async extractReceipt(imageBase64: string, mimeType: string): Promise<ExtractedReceiptData> {
+    if (!this.supabaseService.isConfigured) {
+      throw new Error('La conexión con Supabase no está configurada en este entorno.');
+    }
+
+    const { data, error } = await this.supabaseService.client.functions.invoke<unknown>(
+      'extract-receipt',
+      {
+        body: { imageBase64, mimeType },
+      },
+    );
+
+    if (error) {
+      throw new Error(this.mapFunctionInvokeError(error));
+    }
+
+    if (!isRecord(data)) {
+      throw new Error('La respuesta del análisis de comprobante tiene un formato inválido.');
+    }
+
+    return {
+      merchant: typeof data['merchant'] === 'string' ? data['merchant'] : null,
+      purchase_date: typeof data['purchase_date'] === 'string' ? data['purchase_date'] : null,
+      receipt_number: typeof data['receipt_number'] === 'string' ? data['receipt_number'] : null,
+      total_amount: typeof data['total_amount'] === 'number' ? data['total_amount'] : null,
+      currency: typeof data['currency'] === 'string' && data['currency'] ? data['currency'] : 'ARS',
+      suggested_concept:
+        typeof data['suggested_concept'] === 'string' ? data['suggested_concept'] : null,
+    };
+  }
+
+  /**
+   * Uploads an optional compressed JPEG receipt to the private bucket and creates an expense record.
+   */
+  async createExpense(input: CreateExpenseInput, receiptBlob?: Blob): Promise<Expense> {
+    if (!this.supabaseService.isConfigured) {
+      throw new Error('La conexión con Supabase no está configurada en este entorno.');
+    }
+
+    const userId = await this.resolveAuthenticatedUserId();
+    const expenseId = crypto.randomUUID();
+
+    let receiptStoragePath: string | null = null;
+    if (receiptBlob) {
+      receiptStoragePath = this.buildReceiptStoragePath(userId, input.purchase_date, expenseId);
+      const { error: uploadError } = await this.supabaseService.client.storage
+        .from(RECEIPTS_BUCKET)
+        .upload(receiptStoragePath, receiptBlob, {
+          contentType: 'image/jpeg',
+          upsert: false,
+        });
+
+      if (uploadError) {
+        throw new Error('No se pudo subir la imagen del comprobante. Intentá nuevamente.');
+      }
+    }
+
+    const normalizedReceiptNumber = input.receipt_number?.trim() || null;
+    const roundedAmount = Math.round(input.total_amount * 100) / 100;
+
+    const { data, error: insertError } = await this.supabaseService.client
+      .from('expenses')
+      .insert({
+        id: expenseId,
+        user_id: userId,
+        merchant: input.merchant.trim(),
+        concept: input.concept.trim(),
+        purchase_date: input.purchase_date,
+        receipt_number: normalizedReceiptNumber,
+        total_amount: roundedAmount,
+        currency: input.currency ?? 'ARS',
+        payment_method: input.payment_method,
+        receipt_storage_path: receiptStoragePath,
+        status: 'pending',
+      })
+      .select()
+      .single<Expense>();
+
+    if (insertError || !data) {
+      if (receiptStoragePath) {
+        await this.cleanupOrphanedReceipt(receiptStoragePath);
+      }
+      throw new Error('No se pudo guardar el gasto en la base de datos. Intentá nuevamente.');
+    }
+
+    return data;
+  }
+
+  private async resolveAuthenticatedUserId(): Promise<string> {
+    const cachedUserId = this.authService.currentUser()?.id;
+    if (cachedUserId) {
+      return cachedUserId;
+    }
+
+    const { data, error } = await this.supabaseService.client.auth.getUser();
+    if (error || !data.user) {
+      throw new Error('Tu sesión expiró. Iniciá sesión nuevamente para guardar el gasto.');
+    }
+
+    return data.user.id;
+  }
+
+  private buildReceiptStoragePath(userId: string, purchaseDate: string, expenseId: string): string {
+    const match = ISO_DATE_PREFIX_PATTERN.exec(purchaseDate.trim());
+    if (!match) {
+      throw new Error('La fecha de compra debe tener formato YYYY-MM-DD.');
+    }
+
+    const year = match[1];
+    const month = match[2];
+    return `${userId}/${year}/${month}/${expenseId}.jpg`;
+  }
+
+  private async cleanupOrphanedReceipt(storagePath: string): Promise<void> {
+    try {
+      await this.supabaseService.client.storage.from(RECEIPTS_BUCKET).remove([storagePath]);
+    } catch {
+      // Best-effort cleanup so insert error remains the primary failure reported.
+    }
+  }
+
+  private mapFunctionInvokeError(error: unknown): string {
+    if (isRecord(error) && isRecord(error['context']) && error['context']['status'] === 429) {
+      return 'Se alcanzó el límite temporal del análisis con IA. Podés completar los datos manualmente.';
+    }
+
+    return 'No se pudo analizar el comprobante automáticamente. Completá los datos manualmente.';
+  }
+}

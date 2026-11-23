@@ -1,0 +1,212 @@
+<section class="capture-page" aria-labelledby="capture-page-title">
+  <h1 id="capture-page-title" class="page-title">Capturar comprobante</h1>
+
+  <section class="card" aria-labelledby="receipt-card-title">
+    <h2 id="receipt-card-title" class="card-title">Comprobante</h2>
+
+    <input
+      #cameraInput
+      type="file"
+      accept="image/*"
+      capture="environment"
+      class="visually-hidden"
+      aria-label="Sacar foto del comprobante"
+      (change)="onFileSelected($event)"
+    />
+    <input
+      #galleryInput
+      type="file"
+      accept="image/*"
+      class="visually-hidden"
+      aria-label="Elegir comprobante de la galería"
+      (change)="onFileSelected($event)"
+    />
+
+    @if (previewUrl(); as currentPreview) {
+      <div class="preview-box">
+        <img
+          [src]="currentPreview"
+          alt="Vista previa del comprobante capturado"
+          class="preview-image"
+        />
+
+        @if (compressedSizeLabel(); as sizeLabel) {
+          <span class="size-badge">{{ sizeLabel }}</span>
+        }
+
+        <div class="preview-actions">
+          <button
+            type="button"
+            class="btn-secondary"
+            [disabled]="isBusy()"
+            (click)="cameraInput.click()"
+          >
+            Cambiar foto
+          </button>
+          <button
+            type="button"
+            class="btn-secondary"
+            [disabled]="isSaving()"
+            (click)="onRemovePhoto()"
+          >
+            Quitar foto
+          </button>
+        </div>
+      </div>
+    } @else {
+      <div class="empty-capture">
+        <button
+          type="button"
+          class="btn-primary"
+          [disabled]="isBusy()"
+          (click)="cameraInput.click()"
+        >
+          Sacar foto del comprobante
+        </button>
+        <button
+          type="button"
+          class="btn-secondary"
+          [disabled]="isBusy()"
+          (click)="galleryInput.click()"
+        >
+          Elegir de la galería
+        </button>
+      </div>
+    }
+
+    @if (isCompressing()) {
+      <div class="alert alert-info" role="status">Comprimiendo imagen...</div>
+    } @else if (isAnalyzing()) {
+      <div class="alert alert-info" role="status">Analizando comprobante con IA...</div>
+    }
+  </section>
+
+  @if (successMessage(); as message) {
+    <div class="alert alert-success" role="status">{{ message }}</div>
+  }
+
+  @if (warningMessage(); as message) {
+    <div class="alert alert-warning" role="alert">{{ message }}</div>
+  }
+
+  @if (errorMessage(); as message) {
+    <div class="alert alert-error" role="alert">{{ message }}</div>
+  }
+
+  <section class="card" aria-labelledby="expense-form-title">
+    <h2 id="expense-form-title" class="card-title">Datos del gasto</h2>
+
+    <form class="expense-form" [formGroup]="expenseForm" (ngSubmit)="onSubmit()" novalidate>
+      <div class="form-field">
+        <span class="field-label">Medio de pago</span>
+        <div class="segmented-control" role="group" aria-label="Medio de pago">
+          <button
+            type="button"
+            class="segment-btn"
+            [class.segment-btn-active]="selectedPaymentMethod() === 'credit_card'"
+            [attr.aria-pressed]="selectedPaymentMethod() === 'credit_card'"
+            (click)="selectPaymentMethod('credit_card')"
+          >
+            Tarjeta de crédito
+          </button>
+          <button
+            type="button"
+            class="segment-btn"
+            [class.segment-btn-active]="selectedPaymentMethod() === 'cash'"
+            [attr.aria-pressed]="selectedPaymentMethod() === 'cash'"
+            (click)="selectPaymentMethod('cash')"
+          >
+            Efectivo
+          </button>
+        </div>
+      </div>
+
+      <div class="form-field">
+        <label class="field-label" for="capture-merchant">Razón Social</label>
+        <input
+          id="capture-merchant"
+          type="text"
+          class="field-input"
+          [class.field-input-invalid]="merchantError() !== null"
+          formControlName="merchant"
+          placeholder="Ej. YPF, Café Martínez"
+          [attr.aria-invalid]="merchantError() !== null"
+        />
+        @if (merchantError(); as message) {
+          <p class="field-error" role="alert">{{ message }}</p>
+        }
+      </div>
+
+      <div class="form-field">
+        <label class="field-label" for="capture-concept">Concepto</label>
+        <input
+          id="capture-concept"
+          type="text"
+          class="field-input"
+          [class.field-input-invalid]="conceptError() !== null"
+          formControlName="concept"
+          placeholder="Ej. Combustible, Almuerzo, Peaje"
+          [attr.aria-invalid]="conceptError() !== null"
+        />
+        @if (conceptError(); as message) {
+          <p class="field-error" role="alert">{{ message }}</p>
+        }
+      </div>
+
+      <div class="form-row">
+        <div class="form-field">
+          <label class="field-label" for="capture-date">Fecha</label>
+          <input
+            id="capture-date"
+            type="date"
+            class="field-input"
+            [class.field-input-invalid]="purchaseDateError() !== null"
+            formControlName="purchase_date"
+            [attr.aria-invalid]="purchaseDateError() !== null"
+          />
+          @if (purchaseDateError(); as message) {
+            <p class="field-error" role="alert">{{ message }}</p>
+          }
+        </div>
+
+        <div class="form-field">
+          <label class="field-label" for="capture-amount">Importe ($ ARS)</label>
+          <input
+            id="capture-amount"
+            type="number"
+            step="0.01"
+            min="0.01"
+            inputmode="decimal"
+            class="field-input"
+            [class.field-input-invalid]="totalAmountError() !== null"
+            formControlName="total_amount"
+            placeholder="0.00"
+            [attr.aria-invalid]="totalAmountError() !== null"
+          />
+          @if (totalAmountError(); as message) {
+            <p class="field-error" role="alert">{{ message }}</p>
+          }
+        </div>
+      </div>
+
+      <div class="form-field">
+        <label class="field-label" for="capture-receipt-number">N° de Comprobante (opcional)</label>
+        <input
+          id="capture-receipt-number"
+          type="text"
+          class="field-input"
+          formControlName="receipt_number"
+          placeholder="Ej. 0004-00123456"
+        />
+      </div>
+
+      <button type="submit" class="btn-primary submit-btn" [disabled]="isBusy()">
+        @if (isSaving()) {
+          Guardando...
+        } @else {
+          Guardar gasto
+        }
+      </button>
+    </form>
+  </section>
+</section>
