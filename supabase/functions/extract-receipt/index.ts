@@ -5,9 +5,9 @@ import {
   validateAndNormalizeInput,
 } from './receipt-parser.ts';
 
-const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
+const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash';
 const AUTH_TIMEOUT_MS = 10_000;
-const GEMINI_TIMEOUT_MS = 30_000;
+const GEMINI_TIMEOUT_MS = 55_000;
 
 const RECEIPT_EXTRACTION_PROMPT = [
   'You are an Argentine accounting OCR assistant extracting structured fields from purchase receipts and invoices (tickets, Factura A/B/C).',
@@ -52,8 +52,7 @@ interface GeminiCandidateResponse {
 
 function isTimeoutError(error: unknown): boolean {
   return (
-    error instanceof DOMException &&
-    (error.name === 'TimeoutError' || error.name === 'AbortError')
+    error instanceof DOMException && (error.name === 'TimeoutError' || error.name === 'AbortError')
   );
 }
 
@@ -68,8 +67,7 @@ async function authenticateRequest(request: Request): Promise<boolean | null> {
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL')?.trim();
   const supabaseAuthKey =
-    Deno.env.get('SUPABASE_ANON_KEY')?.trim() ??
-    Deno.env.get('SUPABASE_PUBLISHABLE_KEY')?.trim();
+    Deno.env.get('SUPABASE_ANON_KEY')?.trim() ?? Deno.env.get('SUPABASE_PUBLISHABLE_KEY')?.trim();
 
   if (!supabaseUrl || !supabaseAuthKey) {
     return null;
@@ -185,12 +183,22 @@ Deno.serve(async (request: Request): Promise<Response> => {
           temperature: 0.1,
           responseMimeType: 'application/json',
           responseSchema: GEMINI_RESPONSE_SCHEMA,
+          thinkingConfig: {
+            thinkingBudget: 0,
+          },
         },
       }),
       signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
     });
 
     if (!geminiResponse.ok) {
+      const errorBody = await geminiResponse.text().catch(() => '');
+      console.error('[extract-receipt] Gemini API error', {
+        model: geminiModel,
+        status: geminiResponse.status,
+        body: errorBody.slice(0, 1000),
+      });
+
       if (geminiResponse.status === 429) {
         return createJsonResponse(
           { error: 'AI service quota or rate limit exceeded. Please try again later.' },
@@ -202,29 +210,20 @@ Deno.serve(async (request: Request): Promise<Response> => {
         return createJsonResponse({ error: 'Receipt image could not be processed.' }, 400);
       }
 
-      return createJsonResponse(
-        { error: 'Failed to process receipt with AI service.' },
-        502,
-      );
+      return createJsonResponse({ error: 'Failed to process receipt with AI service.' }, 502);
     }
 
     const geminiPayload: unknown = await geminiResponse.json();
     const rawCandidateText = extractCandidateText(geminiPayload);
     if (!rawCandidateText) {
-      return createJsonResponse(
-        { error: 'AI service returned an empty extraction result.' },
-        502,
-      );
+      return createJsonResponse({ error: 'AI service returned an empty extraction result.' }, 502);
     }
 
     let extractedReceipt: ExtractedReceipt;
     try {
       extractedReceipt = sanitizeGeminiReceiptResponse(rawCandidateText);
     } catch {
-      return createJsonResponse(
-        { error: 'AI service returned malformed receipt data.' },
-        502,
-      );
+      return createJsonResponse({ error: 'AI service returned malformed receipt data.' }, 502);
     }
 
     return createJsonResponse(extractedReceipt, 200);
