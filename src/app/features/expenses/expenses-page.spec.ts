@@ -1,7 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Expense, UpdateExpenseInput } from '../../core/models/expense.model';
+import { PettyCashAdjustment } from '../../core/models/petty-cash.model';
 import { ExpenseService } from '../../core/services/expense.service';
+import { PettyCashService } from '../../core/services/petty-cash.service';
 import { ExpensesPage } from './expenses-page';
 import { getCurrentMonthDateRange } from './utils/expense-formatters';
 
@@ -74,11 +76,18 @@ describe('ExpensesPage', () => {
       getReceiptSignedUrl: getReceiptSignedUrlSpy,
     };
 
+    const pettyCashServiceMock: Pick<PettyCashService, 'getAdjustmentsByDateRange'> = {
+      getAdjustmentsByDateRange: vi
+        .fn<(fromDate: string, toDate: string) => Promise<PettyCashAdjustment[]>>()
+        .mockResolvedValue([]),
+    };
+
     await TestBed.configureTestingModule({
       imports: [ExpensesPage],
       providers: [
         provideRouter([]),
         { provide: ExpenseService, useValue: expenseServiceMock },
+        { provide: PettyCashService, useValue: pettyCashServiceMock },
       ],
     }).compileComponents();
 
@@ -146,7 +155,7 @@ describe('ExpensesPage', () => {
 
   it('filters expenses by payment method and search text and recalculates totals', async () => {
     const element = fixture.nativeElement as HTMLElement;
-    const chips = element.querySelectorAll('.chip-btn');
+    const chips = element.querySelectorAll('.filter-chips .chip-btn');
 
     (chips[2] as HTMLButtonElement).click();
     await fixture.whenStable();
@@ -271,5 +280,16 @@ describe('ExpensesPage', () => {
 
     expect(element.querySelectorAll('.expense-card').length).toBe(1);
     expect(element.textContent).not.toContain('Café Martínez');
+  });
+
+  it('switches to Caja chica tab and passes cash expenses total in active range', async () => {
+    const element = fixture.nativeElement as HTMLElement;
+    const tabs = element.querySelectorAll('[role="tab"]');
+    (tabs[1] as HTMLButtonElement).click();
+    await fixture.whenStable();
+
+    expect(element.querySelector('app-petty-cash-section')).toBeTruthy();
+    expect(element.textContent).toContain('Movimientos de caja chica');
+    expect(element.textContent).toContain('$ 25.430,50');
   });
 });

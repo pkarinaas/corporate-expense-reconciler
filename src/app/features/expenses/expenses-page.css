@@ -1,7 +1,6 @@
 .expenses-page,
 .filters-card,
 .summary-card,
-.skeleton-list,
 .expenses-list,
 .empty-state,
 .expense-card,
@@ -43,14 +42,20 @@
 .page-title,
 .expense-merchant,
 .expense-meta,
-.empty-text {
+.empty-text,
+.date-range-error {
   margin: 0;
+}
+
+.page-title,
+.summary-amount,
+.expense-amount,
+.expense-merchant {
+  font-weight: 700;
 }
 
 .page-title {
   font-size: 1.35rem;
-  font-weight: 700;
-  color: #0f172a;
 }
 
 .new-expense-btn {
@@ -71,14 +76,10 @@
   background: #1e40af;
 }
 
-.card,
-.summary-card {
+.card {
   background: #fff;
   border: 1px solid #e2e8f0;
   border-radius: 12px;
-}
-
-.card {
   padding: 1rem 1.25rem;
 }
 
@@ -98,7 +99,6 @@
 }
 
 .date-range-error {
-  margin: 0;
   font-size: 0.85rem;
   color: #b91c1c;
 }
@@ -124,7 +124,6 @@
 .field-label {
   font-size: 0.8rem;
   font-weight: 600;
-  color: #64748b;
 }
 
 .field-input {
@@ -134,7 +133,6 @@
   border: 1px solid #cbd5e1;
   border-radius: 8px;
   font-size: 0.95rem;
-  color: #0f172a;
   background: #fff;
 }
 
@@ -148,14 +146,27 @@
   box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.15);
 }
 
-.filter-chips {
+.view-tabs,
+.filter-chips,
+.summary-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+}
+
+.view-tabs,
+.filter-chips {
   gap: 0.5rem;
 }
 
+.view-tabs,
+.summary-grid {
+  grid-template-columns: 1fr 1fr;
+}
+
+.filter-chips {
+  grid-template-columns: repeat(3, 1fr);
+}
+
 .chip-btn,
-.btn-retry,
 .btn-outline,
 .action-btn {
   border: 1px solid #cbd5e1;
@@ -184,8 +195,6 @@
 }
 
 .summary-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
   gap: 0.75rem;
 }
 
@@ -208,6 +217,7 @@
   }
 }
 
+.field-label,
 .summary-label,
 .summary-meta,
 .empty-text,
@@ -218,13 +228,6 @@
 .summary-label {
   font-size: 0.8rem;
   font-weight: 500;
-}
-
-.summary-amount,
-.expense-amount,
-.expense-merchant {
-  font-weight: 700;
-  color: #0f172a;
 }
 
 .summary-amount,
@@ -271,14 +274,12 @@
   border: 1px solid #fecaca;
 }
 
-.btn-retry,
 .btn-outline {
   min-height: 40px;
   padding: 0.45rem 0.9rem;
   font-size: 0.85rem;
 }
 
-.skeleton-list,
 .expenses-list {
   gap: 0.75rem;
 }
