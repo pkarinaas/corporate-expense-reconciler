@@ -3,6 +3,7 @@ import {
   CreateExpenseInput,
   Expense,
   ExtractedReceiptData,
+  UpdateExpenseInput,
 } from '../models/expense.model';
 import { AuthService } from './auth.service';
 import { SupabaseService } from './supabase.service';
@@ -15,7 +16,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * Service handling AI receipt extraction and expense persistence in Supabase Storage and PostgreSQL.
+ * Service handling AI receipt extraction and expense CRUD/storage persistence in Supabase.
  */
 @Injectable({
   providedIn: 'root',
@@ -56,6 +57,44 @@ export class ExpenseService {
       suggested_concept:
         typeof data['suggested_concept'] === 'string' ? data['suggested_concept'] : null,
     };
+  }
+
+  /**
+   * Queries expenses for the authenticated user within an inclusive [fromDate, toDate] ISO date range.
+   */
+  async getExpensesByDateRange(fromDate: string, toDate: string): Promise<Expense[]> {
+    if (!this.supabaseService.isConfigured) {
+      throw new Error('La conexión con Supabase no está configurada en este entorno.');
+    }
+
+    const normalizedFrom = fromDate.trim();
+    const normalizedTo = toDate.trim();
+
+    if (
+      !ISO_DATE_PREFIX_PATTERN.test(normalizedFrom) ||
+      !ISO_DATE_PREFIX_PATTERN.test(normalizedTo)
+    ) {
+      throw new Error('Las fechas del filtro deben tener formato YYYY-MM-DD.');
+    }
+
+    if (normalizedFrom > normalizedTo) {
+      throw new Error("La fecha 'Desde' no puede ser posterior a 'Hasta'.");
+    }
+
+    const { data, error } = await this.supabaseService.client
+      .from('expenses')
+      .select('*')
+      .gte('purchase_date', normalizedFrom)
+      .lte('purchase_date', normalizedTo)
+      .order('purchase_date', { ascending: false })
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      throw new Error('No se pudieron cargar los gastos del rango seleccionado.');
+    }
+
+    const rows = (data ?? []) as Expense[];
+    return rows.map((row) => this.normalizeExpenseRow(row));
   }
 
   /**
@@ -112,7 +151,93 @@ export class ExpenseService {
       throw new Error('No se pudo guardar el gasto en la base de datos. Intentá nuevamente.');
     }
 
-    return data;
+    return this.normalizeExpenseRow(data);
+  }
+
+  /**
+   * Updates editable expense fields and returns the updated database record.
+   */
+  async updateExpense(id: string, input: UpdateExpenseInput): Promise<Expense> {
+    if (!this.supabaseService.isConfigured) {
+      throw new Error('La conexión con Supabase no está configurada en este entorno.');
+    }
+
+    const normalizedReceiptNumber = input.receipt_number?.trim() || null;
+    const roundedAmount = Math.round(input.total_amount * 100) / 100;
+
+    const { data, error } = await this.supabaseService.client
+      .from('expenses')
+      .update({
+        merchant: input.merchant.trim(),
+        concept: input.concept.trim(),
+        purchase_date: input.purchase_date,
+        receipt_number: normalizedReceiptNumber,
+        total_amount: roundedAmount,
+        payment_method: input.payment_method,
+      })
+      .eq('id', id)
+      .select()
+      .single<Expense>();
+
+    if (error || !data) {
+      throw new Error('No se pudo actualizar el gasto. Intentá nuevamente.');
+    }
+
+    return this.normalizeExpenseRow(data);
+  }
+
+  /**
+   * Deletes an expense row and safely removes any associated JPEG from private Storage.
+   */
+  async deleteExpense(expense: Expense): Promise<void> {
+    if (!this.supabaseService.isConfigured) {
+      throw new Error('La conexión con Supabase no está configurada en este entorno.');
+    }
+
+    const { error } = await this.supabaseService.client
+      .from('expenses')
+      .delete()
+      .eq('id', expense.id);
+
+    if (error) {
+      throw new Error('No se pudo eliminar el gasto. Intentá nuevamente.');
+    }
+
+    if (expense.receipt_storage_path) {
+      try {
+        await this.supabaseService.client.storage
+          .from(RECEIPTS_BUCKET)
+          .remove([expense.receipt_storage_path]);
+      } catch {
+        // Missing or already removed storage files must not fail a completed DB deletion.
+      }
+    }
+  }
+
+  /**
+   * Generates a short-lived Signed URL for previewing a private receipt JPEG.
+   */
+  async getReceiptSignedUrl(storagePath: string, expiresInSeconds = 300): Promise<string> {
+    if (!this.supabaseService.isConfigured) {
+      throw new Error('La conexión con Supabase no está configurada en este entorno.');
+    }
+
+    const { data, error } = await this.supabaseService.client.storage
+      .from(RECEIPTS_BUCKET)
+      .createSignedUrl(storagePath, expiresInSeconds);
+
+    if (error || !data?.signedUrl) {
+      throw new Error('No se pudo obtener la imagen del comprobante.');
+    }
+
+    return data.signedUrl;
+  }
+
+  private normalizeExpenseRow(row: Expense): Expense {
+    return {
+      ...row,
+      total_amount: Number(row.total_amount),
+    };
   }
 
   private async resolveAuthenticatedUserId(): Promise<string> {

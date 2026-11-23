@@ -28,6 +28,15 @@ export interface CreateExpenseInput {
   readonly payment_method: PaymentMethod;
 }
 
+export interface UpdateExpenseInput {
+  readonly merchant: string;
+  readonly concept: string;
+  readonly purchase_date: string;
+  readonly receipt_number: string | null;
+  readonly total_amount: number;
+  readonly payment_method: PaymentMethod;
+}
+
 export interface ExtractedReceiptData {
   readonly merchant: string | null;
   readonly purchase_date: string | null;
