@@ -56,7 +56,8 @@
 }
 
 .btn-outline,
-.action-btn {
+.action-btn,
+.btn-reconcile {
   min-height: 38px;
   padding: 0.4rem 0.8rem;
   border: 1px solid #cbd5e1;
@@ -66,6 +67,16 @@
   font-size: 0.85rem;
   font-weight: 600;
   cursor: pointer;
+}
+
+.btn-reconcile {
+  border: 0;
+  background: #1d4ed8;
+  color: #ffffff;
+}
+
+.btn-reconcile:hover {
+  background: #1e40af;
 }
 
 .action-btn:hover,
@@ -214,9 +225,15 @@
   color: #1d4ed8;
 }
 
-.badge-tax {
+.badge-tax,
+.badge-pending {
   background: #fffbeb;
   color: #b45309;
+}
+
+.badge-reconciled {
+  background: #f0fdf4;
+  color: #15803d;
 }
 
 .saved-line-amount {

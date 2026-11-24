@@ -25,6 +25,8 @@ interface SavedStatementCardView {
   readonly title: string;
   readonly dateSummary: string;
   readonly countLabel: string;
+  readonly progressLabel: string;
+  readonly isReconciled: boolean;
   readonly formattedTotalArs: string;
   readonly formattedTotalUsd: string | null;
   readonly isExpanded: boolean;
@@ -46,6 +48,7 @@ export class SavedStatementsSection {
   readonly loadError = input<string | null>(null);
 
   readonly retryRequested = output<void>();
+  readonly reconcileRequested = output<CreditCardStatement>();
   readonly deleteRequested = output<CreditCardStatement>();
 
   private readonly expandedStatementIds = signal<ReadonlySet<string>>(new Set());
@@ -54,6 +57,10 @@ export class SavedStatementsSection {
     const expanded = this.expandedStatementIds();
     return this.statements().map((statement) => {
       const totals = calculateStatementTotals(statement.lines);
+      const reconcilableLines = statement.lines.filter((line) => !isLineFeeOrTax(line));
+      const matchedCount = reconcilableLines.filter(
+        (line) => line.matched_expense_id !== null,
+      ).length;
       const lineViews: SavedStatementLineView[] = statement.lines.map((line) => {
         const currency = getLineCurrency(line);
         return {
@@ -71,6 +78,9 @@ export class SavedStatementsSection {
         title: formatStatementTitle(statement),
         dateSummary: formatStatementDateSummary(statement),
         countLabel: totals.countLabel,
+        progressLabel: `${matchedCount}/${reconcilableLines.length} conciliados`,
+        isReconciled:
+          reconcilableLines.length > 0 && matchedCount === reconcilableLines.length,
         formattedTotalArs: totals.formattedTotalArs,
         formattedTotalUsd: totals.hasUsd ? totals.formattedTotalUsd : null,
         isExpanded: expanded.has(statement.id),
@@ -93,6 +103,10 @@ export class SavedStatementsSection {
 
   protected onRetry(): void {
     this.retryRequested.emit();
+  }
+
+  protected onReconcile(statement: CreditCardStatement): void {
+    this.reconcileRequested.emit(statement);
   }
 
   protected onDelete(statement: CreditCardStatement): void {

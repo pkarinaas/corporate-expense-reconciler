@@ -1,0 +1,353 @@
+<section class="workspace">
+  <header class="card workspace-header">
+    <div class="header-top">
+      <button type="button" class="btn-outline" (click)="goBack()">← Volver a resúmenes</button>
+      <button
+        type="button"
+        class="btn-outline"
+        [disabled]="isLoading() || isBusyAction()"
+        (click)="refreshSuggestions()"
+      >
+        Buscar coincidencias
+      </button>
+    </div>
+
+    <div class="header-info">
+      <h2 class="workspace-title">{{ statementTitle() }}</h2>
+      <p class="workspace-subtitle">{{ statementDateSummary() }}</p>
+    </div>
+
+    <div class="progress-block">
+      <div class="progress-meta">
+        <span>Progreso de conciliación</span>
+        <strong class="progress-count">{{ progress().label }}</strong>
+      </div>
+      <div
+        class="progress-track"
+        role="progressbar"
+        [attr.aria-valuenow]="progress().percent"
+        aria-valuemin="0"
+        aria-valuemax="100"
+      >
+        <div class="progress-fill" [style.width.%]="progress().percent"></div>
+      </div>
+    </div>
+
+    <div class="metrics-grid">
+      <div class="metric-item">
+        <span class="metric-label">Conciliados</span>
+        <strong class="metric-val">{{ matchedLines().length }}</strong>
+      </div>
+      <div class="metric-item">
+        <span class="metric-label">Sugerencias</span>
+        <strong class="metric-val">{{ visibleSuggestions().length }}</strong>
+      </div>
+      <div class="metric-item">
+        <span class="metric-label">Sin comprobante</span>
+        <strong class="metric-val">{{ unmatchedLines().length }}</strong>
+      </div>
+      <div class="metric-item">
+        <span class="metric-label">Gastos pendientes</span>
+        <strong class="metric-val">{{ pendingExpenses().length }}</strong>
+      </div>
+      @if (feeLines().length > 0) {
+        <div class="metric-item">
+          <span class="metric-label">Cargos/Impuestos</span>
+          <strong class="metric-val">{{ feeLines().length }}</strong>
+        </div>
+      }
+    </div>
+  </header>
+
+  @if (successMessage(); as success) {
+    <div class="alert alert-success" role="status">{{ success }}</div>
+  }
+
+  @if (actionError(); as error) {
+    <div class="alert alert-error" role="alert">{{ error }}</div>
+  }
+
+  @if (loadError(); as error) {
+    <div class="alert alert-error" role="alert">
+      <span>{{ error }}</span>
+      <button type="button" class="btn-outline" (click)="refreshSuggestions()">Reintentar</button>
+    </div>
+  }
+
+  @if (isLoading()) {
+    <div class="card loading-state" role="status" aria-live="polite">
+      Buscando gastos con tarjeta para conciliar...
+    </div>
+  } @else {
+    @if (visibleSuggestions().length > 0) {
+      <section class="suggestions-card" aria-labelledby="suggestions-heading">
+        <div class="suggestions-header">
+          <h3 id="suggestions-heading" class="suggestions-title">
+            {{ visibleSuggestions().length === 1 ? '1 coincidencia detectada' : visibleSuggestions().length + ' coincidencias detectadas' }}
+          </h3>
+
+          @if (highConfidenceSuggestions().length > 0) {
+            <button
+              type="button"
+              class="btn-primary"
+              [disabled]="isBusyAction()"
+              (click)="confirmHighConfidenceSuggestions()"
+            >
+              Confirmar todas (alta confianza)
+            </button>
+          }
+        </div>
+
+        <ul class="suggestions-list">
+          @for (item of visibleSuggestions(); track item.key) {
+            <li class="suggestion-row">
+              <div class="suggestion-pair">
+                <div class="pair-top">
+                  <span
+                    class="badge"
+                    [class.badge-high]="item.suggestion.confidence === 'high'"
+                    [class.badge-medium]="item.suggestion.confidence === 'medium'"
+                  >
+                    {{ item.confidenceLabel }}
+                  </span>
+                  <span class="pair-reason">{{ item.reasonLabel }}</span>
+                </div>
+
+                <p class="pair-line">
+                  <strong>{{ item.line.merchant_raw }}</strong> ({{ item.formattedLineDate }}) ·
+                  <strong class="tabular-num">{{ item.formattedLineAmount }}</strong>
+                </p>
+                <p class="pair-expense">
+                  ↔ {{ item.expense.merchant }} ({{ item.expense.concept }} ·
+                  {{ item.formattedExpenseDate }}) ·
+                  <span class="tabular-num">{{ item.formattedExpenseAmount }}</span>
+                </p>
+              </div>
+
+              <div class="suggestion-actions">
+                <button
+                  type="button"
+                  class="btn-primary-sm"
+                  [disabled]="isBusyAction()"
+                  (click)="acceptSuggestion({ statementLineId: item.line.id, expenseId: item.expense.id })"
+                >
+                  Aceptar
+                </button>
+                <button
+                  type="button"
+                  class="btn-outline"
+                  [disabled]="isBusyAction()"
+                  (click)="ignoreSuggestion(item.key)"
+                >
+                  Ignorar
+                </button>
+              </div>
+            </li>
+          }
+        </ul>
+      </section>
+    }
+
+    <nav class="tabs-bar" aria-label="Vistas de conciliación">
+      <button
+        type="button"
+        class="tab-btn"
+        [class.tab-btn-active]="activeTab() === 'unmatched'"
+        (click)="selectTab('unmatched')"
+      >
+        Sin comprobante ({{ unmatchedLines().length }})
+      </button>
+
+      <button
+        type="button"
+        class="tab-btn"
+        [class.tab-btn-active]="activeTab() === 'matched'"
+        (click)="selectTab('matched')"
+      >
+        Conciliados ({{ matchedLines().length }})
+      </button>
+
+      <button
+        type="button"
+        class="tab-btn"
+        [class.tab-btn-active]="activeTab() === 'pending_expenses'"
+        (click)="selectTab('pending_expenses')"
+      >
+        Comprobantes pendientes ({{ pendingExpenses().length }})
+      </button>
+
+      @if (feeLines().length > 0) {
+        <button
+          type="button"
+          class="tab-btn"
+          [class.tab-btn-active]="activeTab() === 'fees'"
+          (click)="selectTab('fees')"
+        >
+          Cargos e impuestos ({{ feeLines().length }})
+        </button>
+      }
+    </nav>
+
+    @if (activeTab() === 'unmatched') {
+      @if (unmatchedLineViews().length === 0) {
+        <div class="card empty-tab">Todos los consumos de este resumen están conciliados.</div>
+      } @else {
+        <div class="items-list">
+          @for (item of unmatchedLineViews(); track item.line.id) {
+            <article class="card item-card">
+              <div class="item-top">
+                <div class="item-main">
+                  <strong class="item-title">{{ item.line.merchant_raw }}</strong>
+                  <div class="item-meta">
+                    <span>{{ item.formattedDate }}</span>
+                    @if (item.installment; as installment) {
+                      <span class="badge badge-installment">Cuota {{ installment }}</span>
+                    }
+                  </div>
+                </div>
+                <strong class="item-amount" [class.amount-credit]="item.isNegative">
+                  {{ item.formattedAmount }}
+                </strong>
+              </div>
+
+              <div class="item-actions">
+                <button
+                  type="button"
+                  class="btn-outline"
+                  [disabled]="isBusyAction()"
+                  (click)="openLinkModalForLine(item.line)"
+                >
+                  Vincular
+                </button>
+                <button
+                  type="button"
+                  class="btn-primary-sm"
+                  [disabled]="isBusyAction()"
+                  (click)="openCreateExpenseModal(item.line)"
+                >
+                  Cargar gasto
+                </button>
+              </div>
+            </article>
+          }
+        </div>
+      }
+    } @else if (activeTab() === 'matched') {
+      @if (matchedPairViews().length === 0) {
+        <div class="card empty-tab">Todavía no hay consumos conciliados en este resumen.</div>
+      } @else {
+        <div class="items-list">
+          @for (item of matchedPairViews(); track item.line.id) {
+            <article class="card item-card">
+              <div class="item-top">
+                <div class="item-main">
+                  <strong class="item-title">{{ item.line.merchant_raw }}</strong>
+                  <span class="item-meta">{{ item.formattedLineDate }}</span>
+                </div>
+                <strong class="item-amount">{{ item.formattedLineAmount }}</strong>
+              </div>
+
+              <div class="matched-expense-box">
+                <div class="matched-expense-info">
+                  @if (item.expense; as exp) {
+                    <strong class="matched-exp-title">{{ exp.merchant }}</strong>
+                    <span class="item-meta">
+                      {{ exp.concept }} · {{ item.formattedExpenseDate }} ·
+                      <span class="tabular-num">{{ item.formattedExpenseAmount }}</span>
+                    </span>
+                  } @else {
+                    <span class="item-meta">Gasto vinculado</span>
+                  }
+                </div>
+
+                <button
+                  type="button"
+                  class="btn-outline btn-danger-outline"
+                  [disabled]="isBusyAction()"
+                  (click)="unlinkMatchedLine(item.line)"
+                >
+                  Desvincular
+                </button>
+              </div>
+            </article>
+          }
+        </div>
+      }
+    } @else if (activeTab() === 'pending_expenses') {
+      @if (pendingExpenseViews().length === 0) {
+        <div class="card empty-tab">
+          No hay gastos con tarjeta pendientes en la ventana de fechas del resumen.
+        </div>
+      } @else {
+        <div class="items-list">
+          @for (item of pendingExpenseViews(); track item.expense.id) {
+            <article class="card item-card">
+              <div class="item-top">
+                <div class="item-main">
+                  <strong class="item-title">{{ item.expense.merchant }}</strong>
+                  <span class="item-meta">
+                    {{ item.expense.concept }} · {{ item.formattedDate }}
+                  </span>
+                </div>
+                <strong class="item-amount">{{ item.formattedAmount }}</strong>
+              </div>
+
+              <div class="item-actions">
+                <button
+                  type="button"
+                  class="btn-outline"
+                  [disabled]="isBusyAction() || unmatchedLines().length === 0"
+                  (click)="openLinkModalForExpense(item.expense)"
+                >
+                  Vincular a línea
+                </button>
+              </div>
+            </article>
+          }
+        </div>
+      }
+    } @else if (activeTab() === 'fees') {
+      <div class="items-list">
+        @for (item of feeLineViews(); track item.line.id) {
+          <article class="card item-card">
+            <div class="item-top">
+              <div class="item-main">
+                <strong class="item-title">{{ item.line.merchant_raw }}</strong>
+                <div class="item-meta">
+                  <span>{{ item.formattedDate }}</span>
+                  <span class="badge badge-tax">Cargo/Impuesto</span>
+                </div>
+              </div>
+              <strong class="item-amount" [class.amount-credit]="item.isNegative">
+                {{ item.formattedAmount }}
+              </strong>
+            </div>
+          </article>
+        }
+      </div>
+    }
+  }
+
+  @if (linkingLine() || linkingExpense()) {
+    <app-manual-link-modal
+      [statementLine]="linkingLine()"
+      [candidateExpenses]="pendingExpenses()"
+      [expense]="linkingExpense()"
+      [candidateLines]="unmatchedLines()"
+      [isSubmitting]="isBusyAction()"
+      [errorMessage]="modalError()"
+      (linked)="onManualLinked($event)"
+      (closed)="closeLinkModal()"
+    />
+  }
+
+  @if (creatingExpenseForLine(); as lineToCreate) {
+    <app-create-expense-from-line-modal
+      [statementLine]="lineToCreate"
+      [isSaving]="isBusyAction()"
+      [errorMessage]="modalError()"
+      (submitted)="onCreateExpenseSubmitted($event)"
+      (closed)="closeCreateExpenseModal()"
+    />
+  }
+</section>
