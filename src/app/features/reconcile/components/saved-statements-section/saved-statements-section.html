@@ -29,6 +29,13 @@
               <p class="statement-meta">
                 {{ item.dateSummary }} · {{ item.countLabel }}
               </p>
+              <span
+                class="badge"
+                [class.badge-reconciled]="item.isReconciled"
+                [class.badge-pending]="!item.isReconciled"
+              >
+                {{ item.progressLabel }}
+              </span>
             </div>
 
             <div class="statement-totals">
@@ -40,6 +47,14 @@
           </div>
 
           <div class="statement-actions">
+            <button
+              type="button"
+              class="btn-reconcile"
+              (click)="onReconcile(item.statement)"
+            >
+              Conciliar
+            </button>
+
             <button
               type="button"
               class="action-btn"

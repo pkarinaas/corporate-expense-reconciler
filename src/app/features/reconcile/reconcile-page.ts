@@ -14,6 +14,7 @@ import {
 } from '../../core/models/statement.model';
 import { StatementService } from '../../core/services/statement.service';
 import { ImageCompressionService } from '../capture/services/image-compression.service';
+import { ReconciliationWorkspace } from './components/reconciliation-workspace/reconciliation-workspace';
 import { SavedStatementsSection } from './components/saved-statements-section/saved-statements-section';
 import { StatementDeleteModal } from './components/statement-delete-modal/statement-delete-modal';
 import {
@@ -51,6 +52,7 @@ interface DraftStatementLineView {
     StatementLineModal,
     StatementDeleteModal,
     SavedStatementsSection,
+    ReconciliationWorkspace,
   ],
   templateUrl: './reconcile-page.html',
   styleUrl: './reconcile-page.css',
@@ -92,6 +94,15 @@ export class ReconcilePage implements OnInit {
   protected readonly deletingStatement = signal<CreditCardStatement | null>(null);
   protected readonly isDeleting = signal(false);
   protected readonly deleteError = signal<string | null>(null);
+
+  protected readonly activeReconcileStatementId = signal<string | null>(null);
+  protected readonly activeReconcileStatement = computed<CreditCardStatement | null>(() => {
+    const activeId = this.activeReconcileStatementId();
+    if (!activeId) {
+      return null;
+    }
+    return this.statements().find((statement) => statement.id === activeId) ?? null;
+  });
 
   protected readonly reviewSummary = computed(() => calculateStatementTotals(this.draftLines()));
 
@@ -327,6 +338,21 @@ export class ReconcilePage implements OnInit {
 
   protected retryLoadStatements(): void {
     void this.loadSavedStatements();
+  }
+
+  protected openReconciliationWorkspace(statement: CreditCardStatement): void {
+    this.clearFeedback();
+    this.activeReconcileStatementId.set(statement.id);
+  }
+
+  protected closeReconciliationWorkspace(): void {
+    this.activeReconcileStatementId.set(null);
+  }
+
+  protected onStatementUpdated(updated: CreditCardStatement): void {
+    this.statements.update((items) =>
+      items.map((item) => (item.id === updated.id ? updated : item)),
+    );
   }
 
   protected openDeleteModal(statement: CreditCardStatement): void {

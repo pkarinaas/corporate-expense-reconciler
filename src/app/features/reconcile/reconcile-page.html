@@ -6,271 +6,280 @@
     </div>
   </header>
 
-  @if (successMessage(); as success) {
-    <div class="alert alert-success" role="status">{{ success }}</div>
-  }
+  @if (activeReconcileStatement(); as activeStatement) {
+    <app-reconciliation-workspace
+      [statement]="activeStatement"
+      (closed)="closeReconciliationWorkspace()"
+      (statementUpdated)="onStatementUpdated($event)"
+    />
+  } @else {
+    @if (successMessage(); as success) {
+      <div class="alert alert-success" role="status">{{ success }}</div>
+    }
 
-  @if (errorMessage(); as error) {
-    <div class="alert alert-error" role="alert">{{ error }}</div>
-  }
+    @if (errorMessage(); as error) {
+      <div class="alert alert-error" role="alert">{{ error }}</div>
+    }
 
-  <section class="card upload-card" aria-labelledby="upload-card-heading">
-    <h2 id="upload-card-heading" class="visually-hidden">Cargar resumen de tarjeta</h2>
+    <section class="card upload-card" aria-labelledby="upload-card-heading">
+      <h2 id="upload-card-heading" class="visually-hidden">Cargar resumen de tarjeta</h2>
 
-    <div class="dropzone">
-      <input
-        #statementFileInput
-        type="file"
-        class="file-input-hidden"
-        accept="application/pdf,image/jpeg,image/png,image/webp"
-        [disabled]="isProcessingFile() || isSaving()"
-        (change)="onFileSelected($event)"
-      />
+      <div class="dropzone">
+        <input
+          #statementFileInput
+          type="file"
+          class="file-input-hidden"
+          accept="application/pdf,image/jpeg,image/png,image/webp"
+          [disabled]="isProcessingFile() || isSaving()"
+          (change)="onFileSelected($event)"
+        />
 
-      <button
-        type="button"
-        class="btn-primary"
-        [disabled]="isProcessingFile() || isSaving()"
-        (click)="statementFileInput.click()"
-      >
-        Seleccionar PDF o imagen
-      </button>
+        <button
+          type="button"
+          class="btn-primary"
+          [disabled]="isProcessingFile() || isSaving()"
+          (click)="statementFileInput.click()"
+        >
+          Seleccionar PDF o imagen
+        </button>
 
-      <p class="dropzone-hint">PDF, JPG, PNG o WebP hasta 10 MB</p>
+        <p class="dropzone-hint">PDF, JPG, PNG o WebP hasta 10 MB</p>
 
-      @if (selectedFileName(); as fileName) {
-        <p class="selected-file-label">Archivo: {{ fileName }}</p>
-      }
-    </div>
+        @if (selectedFileName(); as fileName) {
+          <p class="selected-file-label">Archivo: {{ fileName }}</p>
+        }
+      </div>
 
-    <div class="upload-secondary-row">
-      <button
-        type="button"
-        class="btn-secondary-link"
-        [disabled]="isProcessingFile() || isSaving()"
-        (click)="startManualEntry()"
-      >
-        Cargar manualmente
-      </button>
-    </div>
-  </section>
+      <div class="upload-secondary-row">
+        <button
+          type="button"
+          class="btn-secondary-link"
+          [disabled]="isProcessingFile() || isSaving()"
+          (click)="startManualEntry()"
+        >
+          Cargar manualmente
+        </button>
+      </div>
+    </section>
 
-  @if (isReviewActive()) {
-    <section class="card review-card" aria-labelledby="review-card-heading">
-      <header class="review-header">
-        <h2 id="review-card-heading" class="section-title">Revisión del resumen</h2>
-      </header>
+    @if (isReviewActive()) {
+      <section class="card review-card" aria-labelledby="review-card-heading">
+        <header class="review-header">
+          <h2 id="review-card-heading" class="section-title">Revisión del resumen</h2>
+        </header>
 
-      @if (isProcessingFile()) {
-        <div class="processing-banner" role="status" aria-live="polite">
-          {{ processingStatusLabel() }}
-        </div>
-      }
-
-      @if (warningMessage(); as warning) {
-        <div class="alert alert-warning" role="status">{{ warning }}</div>
-      }
-
-      @if (hasMissingDates()) {
-        <div class="alert alert-warning" role="status">
-          @if (missingDateCount() === 1) {
-            Hay 1 consumo sin fecha. Editá la línea marcada para completarla antes de guardar.
-          } @else {
-            Hay {{ missingDateCount() }} consumos sin fecha. Editá las líneas marcadas para
-            completarlas antes de guardar.
-          }
-        </div>
-      }
-
-      <form class="metadata-grid" [formGroup]="metadataForm" novalidate>
-        <div class="form-field">
-          <label class="field-label" for="statement-brand">Marca</label>
-          <input
-            id="statement-brand"
-            type="text"
-            class="field-input"
-            formControlName="card_brand"
-            placeholder="Visa / Mastercard"
-          />
-        </div>
-
-        <div class="form-field">
-          <label class="field-label" for="statement-closing-date">Cierre</label>
-          <input
-            id="statement-closing-date"
-            type="date"
-            class="field-input"
-            formControlName="closing_date"
-          />
-        </div>
-
-        <div class="form-field">
-          <label class="field-label" for="statement-period-start">Desde</label>
-          <input
-            id="statement-period-start"
-            type="date"
-            class="field-input"
-            formControlName="statement_period_start"
-          />
-        </div>
-
-        <div class="form-field">
-          <label class="field-label" for="statement-period-end">Hasta</label>
-          <input
-            id="statement-period-end"
-            type="date"
-            class="field-input"
-            formControlName="statement_period_end"
-          />
-        </div>
-      </form>
-
-      <div class="summary-bar" aria-label="Resumen de consumos en revisión">
-        <div class="metric-box">
-          <span class="metric-label">Total ARS</span>
-          <strong class="metric-value">{{ reviewSummary().formattedTotalArs }}</strong>
-        </div>
-
-        @if (reviewSummary().hasUsd) {
-          <div class="metric-box">
-            <span class="metric-label">Total USD</span>
-            <strong class="metric-value">{{ reviewSummary().formattedTotalUsd }}</strong>
+        @if (isProcessingFile()) {
+          <div class="processing-banner" role="status" aria-live="polite">
+            {{ processingStatusLabel() }}
           </div>
         }
 
-        <div class="metric-box">
-          <span class="metric-label">Impuestos/Cargos</span>
-          <strong class="metric-value">{{ reviewSummary().formattedFeesSummary }}</strong>
-        </div>
+        @if (warningMessage(); as warning) {
+          <div class="alert alert-warning" role="status">{{ warning }}</div>
+        }
 
-        <div class="metric-box">
-          <span class="metric-label">Cantidad</span>
-          <strong class="metric-value">{{ reviewSummary().countLabel }}</strong>
-        </div>
-      </div>
-
-      @if (draftLineViews().length === 0) {
-        <div class="empty-review">
-          <p class="empty-review-text">
-            Todavía no hay líneas cargadas. Usá "+ Agregar consumo" para incorporar los movimientos
-            del resumen.
-          </p>
-        </div>
-      } @else {
-        <ul class="draft-lines-list">
-          @for (item of draftLineViews(); track item.line.localId) {
-            <li class="draft-line-item">
-              <div class="draft-line-info">
-                <div class="draft-line-title-row">
-                  <span class="draft-line-merchant">{{ item.line.merchant }}</span>
-                  <span
-                    class="draft-line-amount"
-                    [class.amount-credit]="item.isNegative"
-                  >
-                    {{ item.formattedAmount }}
-                  </span>
-                </div>
-
-                <div class="draft-line-meta">
-                  @if (item.hasMissingDate) {
-                    <span class="badge badge-missing-date">Falta fecha</span>
-                  } @else {
-                    <span class="draft-line-date">{{ item.formattedDate }}</span>
-                  }
-                  @if (item.line.installment; as installment) {
-                    <span class="badge badge-installment">Cuota {{ installment }}</span>
-                  }
-                  @if (item.line.is_fee_or_tax) {
-                    <span class="badge badge-tax">Cargo/Impuesto</span>
-                  }
-                </div>
-              </div>
-
-              <div class="draft-line-actions">
-                <button
-                  type="button"
-                  class="action-btn"
-                  [disabled]="isSaving() || isProcessingFile()"
-                  (click)="openEditLineModal(item.line)"
-                >
-                  Editar
-                </button>
-                <button
-                  type="button"
-                  class="action-btn action-btn-danger"
-                  [disabled]="isSaving() || isProcessingFile()"
-                  (click)="removeDraftLine(item.line.localId)"
-                >
-                  Eliminar
-                </button>
-              </div>
-            </li>
-          }
-        </ul>
-      }
-
-      <footer class="review-footer">
-        <button
-          type="button"
-          class="btn-outline"
-          [disabled]="isSaving() || isProcessingFile()"
-          (click)="openAddLineModal()"
-        >
-          + Agregar consumo
-        </button>
-
-        <div class="review-footer-primary">
-          <button
-            type="button"
-            class="btn-secondary"
-            [disabled]="isSaving()"
-            (click)="discardReview()"
-          >
-            Descartar
-          </button>
-
-          <button
-            type="button"
-            class="btn-primary"
-            [disabled]="!canSave()"
-            (click)="saveStatement()"
-          >
-            @if (isSaving()) {
-              Guardando...
+        @if (hasMissingDates()) {
+          <div class="alert alert-warning" role="status">
+            @if (missingDateCount() === 1) {
+              Hay 1 consumo sin fecha. Editá la línea marcada para completarla antes de guardar.
             } @else {
-              Guardar resumen
+              Hay {{ missingDateCount() }} consumos sin fecha. Editá las líneas marcadas para
+              completarlas antes de guardar.
             }
-          </button>
+          </div>
+        }
+
+        <form class="metadata-grid" [formGroup]="metadataForm" novalidate>
+          <div class="form-field">
+            <label class="field-label" for="statement-brand">Marca</label>
+            <input
+              id="statement-brand"
+              type="text"
+              class="field-input"
+              formControlName="card_brand"
+              placeholder="Visa / Mastercard"
+            />
+          </div>
+
+          <div class="form-field">
+            <label class="field-label" for="statement-closing-date">Cierre</label>
+            <input
+              id="statement-closing-date"
+              type="date"
+              class="field-input"
+              formControlName="closing_date"
+            />
+          </div>
+
+          <div class="form-field">
+            <label class="field-label" for="statement-period-start">Desde</label>
+            <input
+              id="statement-period-start"
+              type="date"
+              class="field-input"
+              formControlName="statement_period_start"
+            />
+          </div>
+
+          <div class="form-field">
+            <label class="field-label" for="statement-period-end">Hasta</label>
+            <input
+              id="statement-period-end"
+              type="date"
+              class="field-input"
+              formControlName="statement_period_end"
+            />
+          </div>
+        </form>
+
+        <div class="summary-bar" aria-label="Resumen de consumos en revisión">
+          <div class="metric-box">
+            <span class="metric-label">Total ARS</span>
+            <strong class="metric-value">{{ reviewSummary().formattedTotalArs }}</strong>
+          </div>
+
+          @if (reviewSummary().hasUsd) {
+            <div class="metric-box">
+              <span class="metric-label">Total USD</span>
+              <strong class="metric-value">{{ reviewSummary().formattedTotalUsd }}</strong>
+            </div>
+          }
+
+          <div class="metric-box">
+            <span class="metric-label">Impuestos/Cargos</span>
+            <strong class="metric-value">{{ reviewSummary().formattedFeesSummary }}</strong>
+          </div>
+
+          <div class="metric-box">
+            <span class="metric-label">Cantidad</span>
+            <strong class="metric-value">{{ reviewSummary().countLabel }}</strong>
+          </div>
         </div>
-      </footer>
-    </section>
-  }
 
-  <app-saved-statements-section
-    [statements]="statements()"
-    [isLoading]="isLoadingStatements()"
-    [loadError]="loadError()"
-    (retryRequested)="retryLoadStatements()"
-    (deleteRequested)="openDeleteModal($event)"
-  />
+        @if (draftLineViews().length === 0) {
+          <div class="empty-review">
+            <p class="empty-review-text">
+              Todavía no hay líneas cargadas. Usá "+ Agregar consumo" para incorporar los movimientos
+              del resumen.
+            </p>
+          </div>
+        } @else {
+          <ul class="draft-lines-list">
+            @for (item of draftLineViews(); track item.line.localId) {
+              <li class="draft-line-item">
+                <div class="draft-line-info">
+                  <div class="draft-line-title-row">
+                    <span class="draft-line-merchant">{{ item.line.merchant }}</span>
+                    <span
+                      class="draft-line-amount"
+                      [class.amount-credit]="item.isNegative"
+                    >
+                      {{ item.formattedAmount }}
+                    </span>
+                  </div>
 
-  @if (isLineModalOpen()) {
-    <app-statement-line-modal
-      [line]="editingLine()"
-      [defaultDate]="defaultLineDate()"
-      (saved)="onLineModalSaved($event)"
-      (closed)="closeLineModal()"
+                  <div class="draft-line-meta">
+                    @if (item.hasMissingDate) {
+                      <span class="badge badge-missing-date">Falta fecha</span>
+                    } @else {
+                      <span class="draft-line-date">{{ item.formattedDate }}</span>
+                    }
+                    @if (item.line.installment; as installment) {
+                      <span class="badge badge-installment">Cuota {{ installment }}</span>
+                    }
+                    @if (item.line.is_fee_or_tax) {
+                      <span class="badge badge-tax">Cargo/Impuesto</span>
+                    }
+                  </div>
+                </div>
+
+                <div class="draft-line-actions">
+                  <button
+                    type="button"
+                    class="action-btn"
+                    [disabled]="isSaving() || isProcessingFile()"
+                    (click)="openEditLineModal(item.line)"
+                  >
+                    Editar
+                  </button>
+                  <button
+                    type="button"
+                    class="action-btn action-btn-danger"
+                    [disabled]="isSaving() || isProcessingFile()"
+                    (click)="removeDraftLine(item.line.localId)"
+                  >
+                    Eliminar
+                  </button>
+                </div>
+              </li>
+            }
+          </ul>
+        }
+
+        <footer class="review-footer">
+          <button
+            type="button"
+            class="btn-outline"
+            [disabled]="isSaving() || isProcessingFile()"
+            (click)="openAddLineModal()"
+          >
+            + Agregar consumo
+          </button>
+
+          <div class="review-footer-primary">
+            <button
+              type="button"
+              class="btn-secondary"
+              [disabled]="isSaving()"
+              (click)="discardReview()"
+            >
+              Descartar
+            </button>
+
+            <button
+              type="button"
+              class="btn-primary"
+              [disabled]="!canSave()"
+              (click)="saveStatement()"
+            >
+              @if (isSaving()) {
+                Guardando...
+              } @else {
+                Guardar resumen
+              }
+            </button>
+          </div>
+        </footer>
+      </section>
+    }
+
+    <app-saved-statements-section
+      [statements]="statements()"
+      [isLoading]="isLoadingStatements()"
+      [loadError]="loadError()"
+      (retryRequested)="retryLoadStatements()"
+      (reconcileRequested)="openReconciliationWorkspace($event)"
+      (deleteRequested)="openDeleteModal($event)"
     />
-  }
 
-  @if (deletingStatement(); as statementToDelete) {
-    <app-statement-delete-modal
-      [statement]="statementToDelete"
-      [summaryLabel]="deletingSummaryLabel()"
-      [isDeleting]="isDeleting()"
-      [errorMessage]="deleteError()"
-      (confirmed)="confirmDeleteStatement()"
-      (closed)="closeDeleteModal()"
-    />
+    @if (isLineModalOpen()) {
+      <app-statement-line-modal
+        [line]="editingLine()"
+        [defaultDate]="defaultLineDate()"
+        (saved)="onLineModalSaved($event)"
+        (closed)="closeLineModal()"
+      />
+    }
+
+    @if (deletingStatement(); as statementToDelete) {
+      <app-statement-delete-modal
+        [statement]="statementToDelete"
+        [summaryLabel]="deletingSummaryLabel()"
+        [isDeleting]="isDeleting()"
+        [errorMessage]="deleteError()"
+        (confirmed)="confirmDeleteStatement()"
+        (closed)="closeDeleteModal()"
+      />
+    }
   }
 </section>

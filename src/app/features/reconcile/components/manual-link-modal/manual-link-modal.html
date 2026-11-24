@@ -1,0 +1,79 @@
+<div class="modal-overlay">
+  <button
+    type="button"
+    class="modal-backdrop-btn"
+    aria-label="Cerrar ventana"
+    (click)="onClose()"
+  ></button>
+
+  <section
+    class="modal-dialog"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="manual-link-modal-title"
+  >
+    <header class="modal-header">
+      <h2 id="manual-link-modal-title" class="modal-title">{{ targetSummary().heading }}</h2>
+      <button
+        type="button"
+        class="close-btn"
+        aria-label="Cerrar"
+        [disabled]="isSubmitting()"
+        (click)="onClose()"
+      >
+        ✕
+      </button>
+    </header>
+
+    <div class="target-box">
+      <strong class="target-title">{{ targetSummary().title }}</strong>
+      <span class="target-meta">{{ targetSummary().meta }}</span>
+    </div>
+
+    <div class="search-field">
+      <label class="field-label" for="manual-link-search">Buscar por comercio o concepto</label>
+      <input
+        id="manual-link-search"
+        type="search"
+        class="field-input"
+        [value]="searchQuery()"
+        (input)="onSearchInput($event)"
+        placeholder="Filtrar opciones..."
+      />
+    </div>
+
+    @if (errorMessage(); as error) {
+      <div class="alert-error" role="alert">{{ error }}</div>
+    }
+
+    @if (sortedCandidates().length === 0) {
+      <p class="empty-text">No hay registros disponibles que coincidan con la búsqueda.</p>
+    } @else {
+      <ul class="candidates-list">
+        @for (item of sortedCandidates(); track item.pair.statementLineId + '-' + item.pair.expenseId) {
+          <li class="candidate-card">
+            <div class="candidate-info">
+              <strong class="candidate-merchant">{{ item.merchant }}</strong>
+              <span class="candidate-meta">
+                {{ item.secondaryLabel }} · {{ item.formattedDate }}
+              </span>
+              <span class="candidate-hint">{{ item.diffHint }}</span>
+            </div>
+
+            <div class="candidate-side">
+              <strong class="candidate-amount">{{ item.formattedAmount }}</strong>
+              <button
+                type="button"
+                class="btn-link"
+                [disabled]="isSubmitting()"
+                (click)="onSelectCandidate(item.pair)"
+              >
+                Vincular
+              </button>
+            </div>
+          </li>
+        }
+      </ul>
+    }
+  </section>
+</div>
