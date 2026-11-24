@@ -151,16 +151,21 @@ Deno.test('parseSignedArgentineAmount handles positive, negative, refund, and in
   assertEquals(parseSignedArgentineAmount('-10-'), null);
 });
 
-Deno.test('normalizeStatementIsoDate normalizes YYYY-MM-DD, DD/MM/YYYY, and DD/MM/YY dates', () => {
+Deno.test('normalizeStatementIsoDate normalizes YYYY-MM-DD, DD/MM/YYYY, DD/MM/YY, and Spanish month-name dates', () => {
   assertEquals(normalizeStatementIsoDate('2026-10-25'), '2026-10-25');
   assertEquals(normalizeStatementIsoDate('25/10/2026'), '2026-10-25');
   assertEquals(normalizeStatementIsoDate('25-10-2026'), '2026-10-25');
   assertEquals(normalizeStatementIsoDate('25/10/26'), '2026-10-25');
   assertEquals(normalizeStatementIsoDate('5/1/26'), '2026-01-05');
+  assertEquals(normalizeStatementIsoDate('20 Ago 26'), '2026-08-20');
+  assertEquals(normalizeStatementIsoDate('20 Agosto 2026'), '2026-08-20');
+  assertEquals(normalizeStatementIsoDate('05-Dic-25'), '2025-12-05');
+  assertEquals(normalizeStatementIsoDate('15 Set 26'), '2026-09-15');
 
   // Invalid calendar dates and non-date strings
   assertEquals(normalizeStatementIsoDate('2026-02-30'), null);
   assertEquals(normalizeStatementIsoDate('31/04/26'), null);
+  assertEquals(normalizeStatementIsoDate('31 Abr 26'), null);
   assertEquals(normalizeStatementIsoDate('not-a-date'), null);
   assertEquals(normalizeStatementIsoDate(null), null);
 });
@@ -304,4 +309,90 @@ Deno.test('sanitizeGeminiStatementResponse parses structured statements, drops i
   assertThrows(() => sanitizeGeminiStatementResponse('not json'));
   assertThrows(() => sanitizeGeminiStatementResponse('[]'));
   assertThrows(() => sanitizeGeminiStatementResponse(JSON.stringify({ card_brand: 'Visa' })));
+});
+
+Deno.test('sanitizeGeminiStatementResponse preserves carry-forward Argentine dates and infers cropped statement period bounds', () => {
+  const croppedVisaStatement = sanitizeGeminiStatementResponse(
+    JSON.stringify({
+      statement_period_start: null,
+      statement_period_end: null,
+      closing_date: null,
+      card_brand: 'Visa',
+      items: [
+        {
+          transaction_date: '2026-08-20',
+          merchant: 'ESTACION DE SERVICIO',
+          amount: '45.200,00',
+          currency: 'ARS',
+          installment: null,
+          is_fee_or_tax: false,
+        },
+        {
+          transaction_date: '2026-08-21',
+          merchant: 'LIBRERIA COMERCIAL',
+          amount: '12.350,50',
+          currency: 'ARS',
+          installment: null,
+          is_fee_or_tax: false,
+        },
+        {
+          transaction_date: '2026-08-27',
+          merchant: 'PEAJE AUTOPISTA',
+          amount: '2.100,00',
+          currency: 'ARS',
+          installment: null,
+          is_fee_or_tax: false,
+        },
+        {
+          transaction_date: '2026-09-01',
+          merchant: 'SUPERMERCADO NORTE',
+          amount: '64.890,10',
+          currency: 'ARS',
+          installment: '01/03',
+          is_fee_or_tax: false,
+        },
+      ],
+    }),
+  );
+
+  assertEquals(croppedVisaStatement, {
+    statement_period_start: '2026-08-20',
+    statement_period_end: '2026-09-01',
+    closing_date: null,
+    card_brand: 'Visa',
+    items: [
+      {
+        transaction_date: '2026-08-20',
+        merchant: 'ESTACION DE SERVICIO',
+        amount: 45200,
+        currency: 'ARS',
+        installment: null,
+        is_fee_or_tax: false,
+      },
+      {
+        transaction_date: '2026-08-21',
+        merchant: 'LIBRERIA COMERCIAL',
+        amount: 12350.5,
+        currency: 'ARS',
+        installment: null,
+        is_fee_or_tax: false,
+      },
+      {
+        transaction_date: '2026-08-27',
+        merchant: 'PEAJE AUTOPISTA',
+        amount: 2100,
+        currency: 'ARS',
+        installment: null,
+        is_fee_or_tax: false,
+      },
+      {
+        transaction_date: '2026-09-01',
+        merchant: 'SUPERMERCADO NORTE',
+        amount: 64890.1,
+        currency: 'ARS',
+        installment: '01/03',
+        is_fee_or_tax: false,
+      },
+    ],
+  });
 });

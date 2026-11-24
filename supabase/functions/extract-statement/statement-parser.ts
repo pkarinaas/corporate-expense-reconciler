@@ -40,6 +40,36 @@ const SUPPORTED_MIME_SET = new Set<string>(SUPPORTED_STATEMENT_MIME_TYPES);
 const DATA_URL_PREFIX_PATTERN = /^data:([^;,]+);base64,(.+)$/is;
 const BASE64_PATTERN = /^[A-Za-z0-9+/]+={0,2}$/;
 
+const SPANISH_MONTH_MAP: Readonly<Record<string, number>> = {
+  ene: 1,
+  enero: 1,
+  feb: 2,
+  febrero: 2,
+  mar: 3,
+  marzo: 3,
+  abr: 4,
+  abril: 4,
+  may: 5,
+  mayo: 5,
+  jun: 6,
+  junio: 6,
+  jul: 7,
+  julio: 7,
+  ago: 8,
+  agosto: 8,
+  sep: 9,
+  sept: 9,
+  set: 9,
+  septiembre: 9,
+  setiembre: 9,
+  oct: 10,
+  octubre: 10,
+  nov: 11,
+  noviembre: 11,
+  dic: 12,
+  diciembre: 12,
+};
+
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -263,7 +293,8 @@ export function parseSignedArgentineAmount(value: unknown): number | null {
 }
 
 /**
- * Normalizes ISO 8601 (YYYY-MM-DD) or Argentine (DD/MM/YYYY, DD/MM/YY) date strings
+ * Normalizes ISO 8601 (YYYY-MM-DD), Argentine numeric (DD/MM/YYYY, DD/MM/YY),
+ * or Argentine Spanish month-name (DD Ago 26 / DD Agosto 2026) date strings
  * and checks calendar validity.
  */
 export function normalizeStatementIsoDate(value: unknown): string | null {
@@ -295,12 +326,24 @@ export function normalizeStatementIsoDate(value: unknown): string | null {
       year = Number(ddmmyyyyMatch[3]);
     } else {
       const ddmmyyMatch = /^(0?[1-9]|[12]\d|3[01])[/-](0?[1-9]|1[0-2])[/-](\d{2})$/.exec(trimmed);
-      if (!ddmmyyMatch) {
-        return null;
+      if (ddmmyyMatch) {
+        day = Number(ddmmyyMatch[1]);
+        month = Number(ddmmyyMatch[2]);
+        year = 2000 + Number(ddmmyyMatch[3]);
+      } else {
+        const spanishMatch =
+          /^(0?[1-9]|[12]\d|3[01])[\s/-]+([a-záéíóúñ]+)\.?[\s/-]+(\d{2}|\d{4})$/i.exec(trimmed);
+        if (!spanishMatch) {
+          return null;
+        }
+        const resolvedMonth = SPANISH_MONTH_MAP[spanishMatch[2].toLowerCase()];
+        if (!resolvedMonth) {
+          return null;
+        }
+        day = Number(spanishMatch[1]);
+        month = resolvedMonth;
+        year = spanishMatch[3].length === 2 ? 2000 + Number(spanishMatch[3]) : Number(spanishMatch[3]);
       }
-      day = Number(ddmmyyMatch[1]);
-      month = Number(ddmmyyMatch[2]);
-      year = 2000 + Number(ddmmyyMatch[3]);
     }
   }
 
@@ -464,9 +507,18 @@ export function sanitizeGeminiStatementResponse(rawText: string): ExtractedState
     }
   }
 
+  const itemDates = items
+    .map((item) => item.transaction_date)
+    .filter((date): date is string => date !== null)
+    .sort();
+
+  const inferredStart = itemDates.length > 0 ? itemDates[0] : null;
+  const inferredEnd = itemDates.length > 0 ? itemDates[itemDates.length - 1] : null;
+
   return {
-    statement_period_start: normalizeStatementIsoDate(parsed['statement_period_start']),
-    statement_period_end: normalizeStatementIsoDate(parsed['statement_period_end']),
+    statement_period_start:
+      normalizeStatementIsoDate(parsed['statement_period_start']) ?? inferredStart,
+    statement_period_end: normalizeStatementIsoDate(parsed['statement_period_end']) ?? inferredEnd,
     closing_date: normalizeStatementIsoDate(parsed['closing_date']),
     card_brand: normalizeCardBrand(parsed['card_brand']),
     items,
