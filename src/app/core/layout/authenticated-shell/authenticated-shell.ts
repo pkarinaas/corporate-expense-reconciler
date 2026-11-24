@@ -26,7 +26,7 @@ export class AuthenticatedShell {
   protected readonly navItems: readonly NavItem[] = [
     { path: '/capture', label: 'Capturar' },
     { path: '/expenses', label: 'Gastos' },
-    { path: '/reconciliation', label: 'Conciliar' },
+    { path: '/reconcile', label: 'Conciliar' },
     { path: '/export', label: 'Exportar' },
   ];
 
