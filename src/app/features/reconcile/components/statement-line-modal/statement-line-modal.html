@@ -1,0 +1,129 @@
+<div class="modal-overlay">
+  <button
+    type="button"
+    class="modal-backdrop-btn"
+    aria-label="Cerrar ventana"
+    (click)="onClose()"
+  ></button>
+
+  <section class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="line-modal-title">
+    <header class="modal-header">
+      <h2 id="line-modal-title" class="modal-title">
+        @if (isEditing()) {
+          Editar consumo
+        } @else {
+          Agregar consumo
+        }
+      </h2>
+      <button type="button" class="close-btn" aria-label="Cerrar" (click)="onClose()">✕</button>
+    </header>
+
+    <form class="line-form" [formGroup]="lineForm" (ngSubmit)="onSubmit()" novalidate>
+      <div class="form-row">
+        <div class="form-field">
+          <label class="field-label" for="line-transaction-date">Fecha</label>
+          <input
+            id="line-transaction-date"
+            type="date"
+            class="field-input"
+            [class.field-input-invalid]="dateError() !== null"
+            formControlName="transaction_date"
+          />
+          @if (dateError(); as error) {
+            <p class="field-error" role="alert">{{ error }}</p>
+          }
+        </div>
+
+        <div class="form-field">
+          <span class="field-label">Moneda</span>
+          <div class="segmented-control" role="group" aria-label="Moneda">
+            <button
+              type="button"
+              class="segment-btn"
+              [class.segment-btn-active]="selectedCurrency() === 'ARS'"
+              (click)="selectCurrency('ARS')"
+            >
+              ARS
+            </button>
+            <button
+              type="button"
+              class="segment-btn"
+              [class.segment-btn-active]="selectedCurrency() === 'USD'"
+              (click)="selectCurrency('USD')"
+            >
+              USD
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-field">
+        <label class="field-label" for="line-merchant">Comercio / Descripción</label>
+        <input
+          id="line-merchant"
+          type="text"
+          class="field-input"
+          [class.field-input-invalid]="merchantError() !== null"
+          formControlName="merchant"
+          placeholder="Ej: YPF FULL / IVA 21%"
+        />
+        @if (merchantError(); as error) {
+          <p class="field-error" role="alert">{{ error }}</p>
+        }
+      </div>
+
+      <div class="form-row">
+        <div class="form-field">
+          <label class="field-label" for="line-amount">Importe</label>
+          <input
+            id="line-amount"
+            type="number"
+            step="0.01"
+            inputmode="decimal"
+            class="field-input"
+            [class.field-input-invalid]="amountError() !== null"
+            formControlName="amount"
+            placeholder="0.00"
+          />
+          @if (amountError(); as error) {
+            <p class="field-error" role="alert">{{ error }}</p>
+          } @else {
+            <p class="field-hint">Usá signo negativo (-) para devoluciones o bonificaciones.</p>
+          }
+        </div>
+
+        <div class="form-field">
+          <label class="field-label" for="line-installment">Cuota (opcional)</label>
+          <input
+            id="line-installment"
+            type="text"
+            class="field-input"
+            formControlName="installment"
+            placeholder="Ej: 01/03"
+          />
+        </div>
+      </div>
+
+      <label class="checkbox-field" for="line-is-fee-or-tax">
+        <input
+          id="line-is-fee-or-tax"
+          type="checkbox"
+          class="checkbox-input"
+          formControlName="is_fee_or_tax"
+        />
+        <span>Impuesto / Cargo bancario</span>
+      </label>
+
+      <footer class="modal-footer">
+        <button type="button" class="btn-secondary" (click)="onClose()">Cancelar</button>
+        <button type="submit" class="btn-primary">
+          @if (isEditing()) {
+            Guardar cambios
+          } @else {
+            Agregar línea
+          }
+        </button>
+      </footer>
+    </form>
+  </section>
+</div>

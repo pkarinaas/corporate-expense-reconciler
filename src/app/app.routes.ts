@@ -31,11 +31,14 @@ export const routes: Routes = [
         loadComponent: () => import('./features/capture/capture-page').then((m) => m.CapturePage),
       },
       {
-        path: 'reconciliation',
+        path: 'reconcile',
         loadComponent: () =>
-          import('./features/reconciliation/reconciliation-page').then(
-            (m) => m.ReconciliationPage,
-          ),
+          import('./features/reconcile/reconcile-page').then((m) => m.ReconcilePage),
+      },
+      {
+        path: 'reconciliation',
+        pathMatch: 'full',
+        redirectTo: 'reconcile',
       },
       {
         path: 'export',

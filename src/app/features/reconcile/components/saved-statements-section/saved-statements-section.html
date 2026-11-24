@@ -1,0 +1,101 @@
+<section class="saved-section" aria-labelledby="saved-statements-heading">
+  <header class="section-header">
+    <h2 id="saved-statements-heading" class="section-title">Resúmenes importados</h2>
+  </header>
+
+  @if (loadError(); as error) {
+    <div class="alert alert-error" role="alert">
+      <span>{{ error }}</span>
+      <button type="button" class="btn-outline" (click)="onRetry()">Reintentar</button>
+    </div>
+  }
+
+  @if (isLoading()) {
+    <div class="loading-list" aria-live="polite" aria-label="Cargando resúmenes importados">
+      <div class="skeleton-card"></div>
+      <div class="skeleton-card"></div>
+    </div>
+  } @else if (statementViews().length === 0) {
+    <div class="card empty-state">
+      <p class="empty-text">Todavía no importaste ningún resumen de tarjeta.</p>
+    </div>
+  } @else {
+    <div class="statements-list">
+      @for (item of statementViews(); track item.statement.id) {
+        <article class="card statement-card">
+          <div class="statement-header">
+            <div class="statement-identity">
+              <h3 class="statement-title">{{ item.title }}</h3>
+              <p class="statement-meta">
+                {{ item.dateSummary }} · {{ item.countLabel }}
+              </p>
+            </div>
+
+            <div class="statement-totals">
+              <span class="statement-amount">{{ item.formattedTotalArs }}</span>
+              @if (item.formattedTotalUsd; as usdTotal) {
+                <span class="statement-usd">{{ usdTotal }}</span>
+              }
+            </div>
+          </div>
+
+          <div class="statement-actions">
+            <button
+              type="button"
+              class="action-btn"
+              [attr.aria-expanded]="item.isExpanded"
+              (click)="toggleExpanded(item.statement.id)"
+            >
+              @if (item.isExpanded) {
+                Ocultar consumos
+              } @else {
+                Ver consumos ({{ item.lines.length }})
+              }
+            </button>
+
+            <button
+              type="button"
+              class="action-btn action-btn-danger"
+              (click)="onDelete(item.statement)"
+            >
+              Eliminar
+            </button>
+          </div>
+
+          @if (item.isExpanded) {
+            <div class="lines-container">
+              @if (item.lines.length === 0) {
+                <p class="empty-lines">Este resumen no tiene consumos registrados.</p>
+              } @else {
+                <ul class="lines-list">
+                  @for (lineItem of item.lines; track lineItem.line.id) {
+                    <li class="saved-line-row">
+                      <div class="saved-line-main">
+                        <span class="saved-line-merchant">{{ lineItem.line.merchant_raw }}</span>
+                        <div class="saved-line-badges">
+                          <span class="saved-line-date">{{ lineItem.formattedDate }}</span>
+                          @if (lineItem.installment; as installment) {
+                            <span class="badge badge-installment">Cuota {{ installment }}</span>
+                          }
+                          @if (lineItem.isFeeOrTax) {
+                            <span class="badge badge-tax">Cargo/Impuesto</span>
+                          }
+                        </div>
+                      </div>
+                      <span
+                        class="saved-line-amount"
+                        [class.amount-credit]="lineItem.isNegative"
+                      >
+                        {{ lineItem.formattedAmount }}
+                      </span>
+                    </li>
+                  }
+                </ul>
+              }
+            </div>
+          }
+        </article>
+      }
+    </div>
+  }
+</section>
