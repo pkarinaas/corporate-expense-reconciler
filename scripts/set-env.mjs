@@ -1,4 +1,5 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { EOL } from 'node:os';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -48,6 +49,17 @@ function toSingleQuotedLiteral(value) {
   return `'${value.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
 }
 
+function buildEnvironmentModelSource() {
+  return [
+    'export interface AppEnvironment {',
+    '  readonly production: boolean;',
+    '  readonly supabaseUrl: string;',
+    '  readonly supabasePublishableKey: string;',
+    '}',
+    '',
+  ].join(EOL);
+}
+
 function buildEnvironmentSource(production, supabaseUrl, supabasePublishableKey) {
   return [
     "import { AppEnvironment } from './environment.model';",
@@ -72,14 +84,22 @@ const supabasePublishableKey =
   baseEnv['SUPABASE_PUBLISHABLE_KEY'] ??
   '';
 
+const environmentsDir = resolve(projectRoot, 'src/environments');
+mkdirSync(environmentsDir, { recursive: true });
+
+const environmentModelPath = resolve(environmentsDir, 'environment.model.ts');
+if (!existsSync(environmentModelPath)) {
+  writeFileSync(environmentModelPath, buildEnvironmentModelSource(), 'utf8');
+}
+
 writeFileSync(
-  resolve(projectRoot, 'src/environments/environment.ts'),
+  resolve(environmentsDir, 'environment.ts'),
   buildEnvironmentSource(true, supabaseUrl, supabasePublishableKey),
   'utf8',
 );
 
 writeFileSync(
-  resolve(projectRoot, 'src/environments/environment.development.ts'),
+  resolve(environmentsDir, 'environment.development.ts'),
   buildEnvironmentSource(false, supabaseUrl, supabasePublishableKey),
   'utf8',
 );

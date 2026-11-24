@@ -1,0 +1,137 @@
+<div class="modal-overlay">
+  <button
+    type="button"
+    class="modal-backdrop-btn"
+    aria-label="Cerrar formulario de movimiento"
+    (click)="onClose()"
+  ></button>
+
+  <section class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="petty-cash-form-title">
+    <header class="modal-header">
+      <h2 id="petty-cash-form-title" class="modal-title">
+        @if (isEditMode()) {
+          Editar movimiento
+        } @else {
+          Nuevo movimiento de caja chica
+        }
+      </h2>
+      <button
+        type="button"
+        class="close-btn"
+        aria-label="Cerrar"
+        [disabled]="isSaving()"
+        (click)="onClose()"
+      >
+        ✕
+      </button>
+    </header>
+
+    <form class="adjustment-form" [formGroup]="adjustmentForm" (ngSubmit)="onSubmit()" novalidate>
+      <div class="form-field">
+        <span class="field-label">Tipo de movimiento</span>
+        <div class="segmented-control" role="group" aria-label="Tipo de movimiento">
+          <button
+            type="button"
+            class="segment-btn"
+            [class.segment-btn-active]="selectedType() === 'deposit'"
+            [attr.aria-pressed]="selectedType() === 'deposit'"
+            (click)="selectAdjustmentType('deposit')"
+          >
+            Adelanto / Depósito
+          </button>
+          <button
+            type="button"
+            class="segment-btn"
+            [class.segment-btn-active]="selectedType() === 'previous_balance'"
+            [attr.aria-pressed]="selectedType() === 'previous_balance'"
+            (click)="selectAdjustmentType('previous_balance')"
+          >
+            Saldo anterior
+          </button>
+        </div>
+      </div>
+
+      <div class="form-field">
+        <label class="field-label" for="petty-cash-concept">Concepto / Descripción</label>
+        <input
+          id="petty-cash-concept"
+          type="text"
+          class="field-input"
+          [class.field-input-invalid]="conceptError() !== null"
+          formControlName="concept"
+          placeholder="Ej. Reposición caja chica, Saldo inicial"
+        />
+        @if (conceptError(); as message) {
+          <p class="field-error" role="alert">{{ message }}</p>
+        }
+      </div>
+
+      <div class="form-row">
+        <div class="form-field">
+          <label class="field-label" for="petty-cash-date">Fecha</label>
+          <input
+            id="petty-cash-date"
+            type="date"
+            class="field-input"
+            [class.field-input-invalid]="dateError() !== null"
+            formControlName="adjustment_date"
+          />
+          @if (dateError(); as message) {
+            <p class="field-error" role="alert">{{ message }}</p>
+          }
+        </div>
+
+        <div class="form-field">
+          <label class="field-label" for="petty-cash-amount">Importe ($ ARS)</label>
+          <input
+            id="petty-cash-amount"
+            type="number"
+            step="0.01"
+            inputmode="decimal"
+            class="field-input"
+            [class.field-input-invalid]="amountError() !== null"
+            formControlName="amount"
+            placeholder="Ej. 50000"
+          />
+          @if (amountError(); as message) {
+            <p class="field-error" role="alert">{{ message }}</p>
+          }
+        </div>
+      </div>
+
+      <p class="field-hint">
+        Usá un monto positivo para ingresos o adelantos, y negativo para devoluciones.
+      </p>
+
+      <div class="form-field">
+        <label class="field-label" for="petty-cash-provider">Referencia / Origen</label>
+        <input
+          id="petty-cash-provider"
+          type="text"
+          class="field-input"
+          formControlName="provider_label"
+          placeholder="AP"
+        />
+      </div>
+
+      @if (errorMessage(); as error) {
+        <div class="alert-error" role="alert">{{ error }}</div>
+      }
+
+      <footer class="modal-footer">
+        <button type="button" class="btn-secondary" [disabled]="isSaving()" (click)="onClose()">
+          Cancelar
+        </button>
+        <button type="submit" class="btn-primary" [disabled]="isSaving()">
+          @if (isSaving()) {
+            Guardando...
+          } @else if (isEditMode()) {
+            Guardar cambios
+          } @else {
+            Guardar movimiento
+          }
+        </button>
+      </footer>
+    </form>
+  </section>
+</div>
