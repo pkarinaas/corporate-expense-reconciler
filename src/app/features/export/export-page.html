@@ -1,4 +1,4 @@
-<section class="export-page">
+<div class="screen-only export-page">
   <header class="page-header">
     <h1 class="page-title">Exportar rendición</h1>
     <p class="page-subtitle">
@@ -68,16 +68,29 @@
           (click)="onDownloadExcel()"
         >
           @if (isExporting()) {
-            Generando Excel...
+            Preparando Excel y comprobantes...
           } @else {
             Descargar Excel (.xlsx)
           }
+        </button>
+
+        <button
+          type="button"
+          class="btn-secondary"
+          [disabled]="!canExport()"
+          (click)="onPrint()"
+        >
+          Imprimir / PDF
         </button>
       </div>
     </div>
 
     @if (dateRangeError(); as rangeError) {
       <p class="range-error" role="alert">{{ rangeError }}</p>
+    }
+
+    @if (exportNoticeMessage(); as notice) {
+      <p class="download-notice" role="status">{{ notice }}</p>
     }
   </section>
 
@@ -135,4 +148,12 @@
     [loadError]="loadError()"
     (retryRequested)="retryLoad()"
   />
-</section>
+</div>
+
+<app-export-print-report
+  [fromDate]="fromDate()"
+  [toDate]="toDate()"
+  [sector]="sector()"
+  [collaborator]="collaborator()"
+  [metrics]="metrics()"
+/>

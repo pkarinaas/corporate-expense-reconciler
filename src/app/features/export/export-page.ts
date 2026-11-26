@@ -15,6 +15,7 @@ import {
   getCurrentMonthDateRange,
 } from '../../core/utils/excel-report-builder';
 import { ExportPreviewSection } from './components/export-preview-section/export-preview-section';
+import { ExportPrintReport } from './components/export-print-report/export-print-report';
 
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const STORAGE_KEY_SECTOR = 'cer_export_sector';
@@ -41,7 +42,7 @@ function writeStorageValue(key: string, value: string): void {
  */
 @Component({
   selector: 'app-export-page',
-  imports: [ExportPreviewSection],
+  imports: [ExportPreviewSection, ExportPrintReport],
   templateUrl: './export-page.html',
   styleUrl: './export-page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -63,6 +64,7 @@ export class ExportPage implements OnInit {
   protected readonly isExporting = signal<boolean>(false);
   protected readonly exportError = signal<string | null>(null);
   protected readonly exportSuccessMessage = signal<string | null>(null);
+  protected readonly exportNoticeMessage = signal<string | null>(null);
 
   protected readonly dateRangeError = computed<string | null>(() => {
     const from = this.fromDate();
@@ -176,7 +178,7 @@ export class ExportPage implements OnInit {
     this.isExporting.set(true);
 
     try {
-      const fileName = await this.exportReportService.downloadExcelReport({
+      const result = await this.exportReportService.downloadExcelReport({
         fromDate: this.fromDate(),
         toDate: this.toDate(),
         sector: this.sector(),
@@ -184,7 +186,8 @@ export class ExportPage implements OnInit {
         expenses: this.expenses(),
         pettyCashAdjustments: this.pettyCashAdjustments(),
       });
-      this.exportSuccessMessage.set(`Archivo generado: ${fileName}`);
+      this.exportSuccessMessage.set(`Archivo generado: ${result.fileName}`);
+      this.exportNoticeMessage.set(this.buildDownloadNotice(result.embeddedCount, result.missingCount, result.failedCount));
     } catch (error: unknown) {
       this.exportError.set(
         error instanceof Error
@@ -196,9 +199,52 @@ export class ExportPage implements OnInit {
     }
   }
 
+  protected onPrint(): void {
+    if (!this.canExport()) {
+      return;
+    }
+    globalThis.window?.print();
+  }
+
+  private buildDownloadNotice(
+    embeddedCount: number,
+    missingCount: number,
+    failedCount: number,
+  ): string | null {
+    if (missingCount === 0 && failedCount === 0) {
+      return null;
+    }
+
+    const parts: string[] = [];
+    parts.push(
+      embeddedCount === 1
+        ? 'Excel descargado con 1 comprobante.'
+        : `Excel descargado con ${embeddedCount} comprobantes.`,
+    );
+
+    if (missingCount > 0) {
+      parts.push(
+        missingCount === 1
+          ? '1 gasto no tenía imagen adjunta.'
+          : `${missingCount} gastos no tenían imagen adjunta.`,
+      );
+    }
+
+    if (failedCount > 0) {
+      parts.push(
+        failedCount === 1
+          ? '1 comprobante no pudo descargarse.'
+          : `${failedCount} comprobantes no pudieron descargarse.`,
+      );
+    }
+
+    return parts.join(' ');
+  }
+
   private clearExportFeedback(): void {
     this.exportError.set(null);
     this.exportSuccessMessage.set(null);
+    this.exportNoticeMessage.set(null);
   }
 
   private handleDateRangeChange(): void {
