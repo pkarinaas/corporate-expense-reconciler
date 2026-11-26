@@ -32,7 +32,8 @@
                 "input": "public"
               }
             ],
-            "styles": ["src/styles.css"]
+            "styles": ["src/styles.css"],
+            "allowedCommonJsDependencies": ["exceljs"]
           },
           "configurations": {
             "production": {

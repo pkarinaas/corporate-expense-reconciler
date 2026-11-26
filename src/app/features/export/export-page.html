@@ -1,0 +1,138 @@
+<section class="export-page">
+  <header class="page-header">
+    <h1 class="page-title">Exportar rendición</h1>
+    <p class="page-subtitle">
+      Generá el resumen consolidado en Excel para el período seleccionado.
+    </p>
+  </header>
+
+  <section class="card controls-card" aria-label="Período y descarga">
+    <div class="header-fields">
+      <div class="form-field">
+        <label class="field-label" for="export-sector">Sector</label>
+        <input
+          id="export-sector"
+          type="text"
+          class="field-input"
+          [value]="sector()"
+          (input)="onSectorInput($event)"
+          placeholder="Ej. SERVICIO TECNICO"
+        />
+      </div>
+
+      <div class="form-field">
+        <label class="field-label" for="export-collaborator">Colaborador</label>
+        <input
+          id="export-collaborator"
+          type="text"
+          class="field-input"
+          [value]="collaborator()"
+          (input)="onCollaboratorInput($event)"
+          placeholder="Nombre y Apellido"
+        />
+      </div>
+    </div>
+
+    <div class="controls-row">
+      <div class="date-inputs">
+        <div class="form-field">
+          <label class="field-label" for="export-from-date">Desde</label>
+          <input
+            id="export-from-date"
+            type="date"
+            class="field-input"
+            [class.field-input-invalid]="dateRangeError() !== null"
+            [value]="fromDate()"
+            (change)="onFromDateChange($event)"
+          />
+        </div>
+
+        <div class="form-field">
+          <label class="field-label" for="export-to-date">Hasta</label>
+          <input
+            id="export-to-date"
+            type="date"
+            class="field-input"
+            [class.field-input-invalid]="dateRangeError() !== null"
+            [value]="toDate()"
+            (change)="onToDateChange($event)"
+          />
+        </div>
+      </div>
+
+      <div class="actions-slot">
+        <button
+          type="button"
+          class="btn-primary"
+          [disabled]="!canExport()"
+          (click)="onDownloadExcel()"
+        >
+          @if (isExporting()) {
+            Generando Excel...
+          } @else {
+            Descargar Excel (.xlsx)
+          }
+        </button>
+      </div>
+    </div>
+
+    @if (dateRangeError(); as rangeError) {
+      <p class="range-error" role="alert">{{ rangeError }}</p>
+    }
+  </section>
+
+  @if (exportSuccessMessage(); as success) {
+    <div class="alert alert-success" role="status">{{ success }}</div>
+  }
+
+  @if (exportError(); as error) {
+    <div class="alert alert-error" role="alert">{{ error }}</div>
+  }
+
+  @if (pendingWarningMessage(); as warning) {
+    <div class="alert alert-warning" role="status">{{ warning }}</div>
+  }
+
+  <div class="summary-grid">
+    <article class="card summary-card">
+      <span class="summary-label">Total del período</span>
+      <strong class="summary-value">{{ formattedGrandTotal() }}</strong>
+      <span class="summary-meta">Tarjeta + Efectivo</span>
+    </article>
+
+    <article class="card summary-card">
+      <span class="summary-label">Tarjeta de crédito</span>
+      <strong class="summary-value">{{ formattedCreditCardTotal() }}</strong>
+      <span class="summary-meta">{{ creditCardSubtitle() }}</span>
+    </article>
+
+    <article class="card summary-card">
+      <span class="summary-label">Efectivo</span>
+      <strong class="summary-value">{{ formattedCashTotal() }}</strong>
+      <span class="summary-meta">{{ cashSubtitle() }}</span>
+    </article>
+
+    <article class="card summary-card">
+      <span class="summary-label">Saldo de caja chica</span>
+      <strong
+        class="summary-value"
+        [class.value-positive]="metrics().isPettyCashPositiveOrZero"
+        [class.value-negative]="!metrics().isPettyCashPositiveOrZero"
+      >
+        {{ formattedBalance() }}
+      </strong>
+      <span class="summary-meta">
+        {{ metrics().pettyCashShortStatus }} · Adelantos: {{ formattedAdjustmentsTotal() }}
+      </span>
+    </article>
+  </div>
+
+  <app-export-preview-section
+    [creditCardExpenses]="metrics().creditCardExpenses"
+    [cashExpenses]="metrics().cashExpenses"
+    [pettyCashAdjustments]="metrics().sortedAdjustments"
+    [isLoading]="isLoading()"
+    [loadError]="loadError()"
+    (retryRequested)="retryLoad()"
+  />
+</section>
