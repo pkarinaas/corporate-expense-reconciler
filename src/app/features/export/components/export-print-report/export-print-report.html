@@ -1,0 +1,170 @@
+<article class="print-doc" aria-label="Versión imprimible de rendición de gastos">
+  <header class="doc-header">
+    <div>
+      <h1 class="doc-title">RENDICIÓN DE GASTOS</h1>
+      <p class="doc-subtitle">Período: {{ formattedPeriod() }}</p>
+    </div>
+    <div class="doc-meta">
+      <p><strong>Sector:</strong> {{ displaySector() }}</p>
+      <p><strong>Colaborador:</strong> {{ displayCollaborator() }}</p>
+      <p><strong>Emisión:</strong> {{ formattedGeneratedAt() }}</p>
+    </div>
+  </header>
+
+  <section class="doc-section">
+    <h2 class="section-heading">Resumen consolidado</h2>
+    <table class="print-table">
+      <thead>
+        <tr>
+          <th>Concepto</th>
+          <th>Detalle</th>
+          <th class="col-right">Importe (ARS)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Total Tarjeta de Crédito</td>
+          <td>
+            {{ metrics().creditCardMatchedCount }}/{{ metrics().creditCardCount }} conciliados
+          </td>
+          <td class="col-right tabular-num">{{ formatAmount(metrics().creditCardTotal) }}</td>
+        </tr>
+        <tr>
+          <td>Total Efectivo</td>
+          <td>{{ metrics().cashCount }} comprobantes</td>
+          <td class="col-right tabular-num">{{ formatAmount(metrics().cashTotal) }}</td>
+        </tr>
+        <tr class="total-row">
+          <td>Total Gastos del Período</td>
+          <td>{{ metrics().creditCardCount + metrics().cashCount }} comprobantes</td>
+          <td class="col-right tabular-num">{{ formatAmount(metrics().grandTotalExpenses) }}</td>
+        </tr>
+        <tr>
+          <td>Adelantos / Ajustes de Caja Chica</td>
+          <td>{{ metrics().pettyCashAdjustmentsCount }} movimientos</td>
+          <td class="col-right tabular-num">
+            {{ formatAmount(metrics().pettyCashAdjustmentsTotal) }}
+          </td>
+        </tr>
+        <tr class="total-row">
+          <td>Saldo Neto de Caja Chica</td>
+          <td>{{ metrics().pettyCashStatusLabel }}</td>
+          <td class="col-right tabular-num">{{ formatAmount(metrics().pettyCashBalance) }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="doc-section">
+    <h2 class="section-heading">Tarjeta de Crédito</h2>
+    @if (creditRows().length === 0) {
+      <p class="empty-note">Sin gastos con tarjeta de crédito en el período.</p>
+    } @else {
+      <table class="print-table">
+        <thead>
+          <tr>
+            <th>Fecha</th>
+            <th>Razón Social</th>
+            <th>Concepto</th>
+            <th>N° Comp.</th>
+            <th>Estado</th>
+            <th class="col-right">Importe</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of creditRows(); track row.id) {
+            <tr>
+              <td>{{ row.date }}</td>
+              <td>{{ row.merchant }}</td>
+              <td>{{ row.concept }}</td>
+              <td>{{ row.receipt }}</td>
+              <td>{{ row.status }}</td>
+              <td class="col-right tabular-num">{{ row.amount }}</td>
+            </tr>
+          }
+          <tr class="total-row">
+            <td colspan="5">Total Tarjeta de Crédito</td>
+            <td class="col-right tabular-num">{{ formatAmount(metrics().creditCardTotal) }}</td>
+          </tr>
+        </tbody>
+      </table>
+    }
+  </section>
+
+  <section class="doc-section">
+    <h2 class="section-heading">Efectivo y Caja Chica</h2>
+    @if (cashRows().length === 0 && adjustmentRows().length === 0) {
+      <p class="empty-note">Sin movimientos de efectivo ni caja chica en el período.</p>
+    } @else {
+      @if (cashRows().length > 0) {
+        <table class="print-table">
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Razón Social</th>
+              <th>Concepto</th>
+              <th>N° Comp.</th>
+              <th class="col-right">Importe</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of cashRows(); track row.id) {
+              <tr>
+                <td>{{ row.date }}</td>
+                <td>{{ row.merchant }}</td>
+                <td>{{ row.concept }}</td>
+                <td>{{ row.receipt }}</td>
+                <td class="col-right tabular-num">{{ row.amount }}</td>
+              </tr>
+            }
+            <tr class="total-row">
+              <td colspan="4">Total Efectivo</td>
+              <td class="col-right tabular-num">{{ formatAmount(metrics().cashTotal) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      }
+
+      @if (adjustmentRows().length > 0) {
+        <table class="print-table print-table-spaced">
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Concepto</th>
+              <th>Tipo</th>
+              <th class="col-right">Impacto</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of adjustmentRows(); track row.id) {
+              <tr>
+                <td>{{ row.date }}</td>
+                <td>{{ row.concept }}</td>
+                <td>{{ row.type }}</td>
+                <td class="col-right tabular-num">{{ row.amount }}</td>
+              </tr>
+            }
+            <tr class="total-row">
+              <td colspan="3">Saldo Neto de Caja Chica ({{ metrics().pettyCashStatusLabel }})</td>
+              <td class="col-right tabular-num">{{ formatAmount(metrics().pettyCashBalance) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      }
+    }
+  </section>
+
+  <footer class="signatures-grid">
+    <div class="signature-box">
+      <strong class="sign-role">CONFECCIONÓ</strong>
+      <span class="sign-name">{{ displayCollaborator() }}</span>
+      <div class="sign-line">Firma</div>
+    </div>
+
+    <div class="signature-box">
+      <strong class="sign-role">APROBÓ</strong>
+      <span class="sign-name">Nombre y Apellido</span>
+      <div class="sign-line">Firma</div>
+    </div>
+  </footer>
+</article>

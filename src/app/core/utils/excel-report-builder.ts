@@ -6,6 +6,20 @@ import {
   toCashFundImpact,
 } from '../models/petty-cash.model';
 
+export type TicketImageExtension = 'jpeg' | 'png';
+
+export interface TicketImageItem {
+  readonly expenseId: string;
+  readonly paymentMethod: Expense['payment_method'];
+  readonly purchaseDate: string;
+  readonly merchant: string;
+  readonly totalAmount: number;
+  readonly buffer: ArrayBuffer;
+  readonly extension: TicketImageExtension;
+  readonly width: number;
+  readonly height: number;
+}
+
 export interface PeriodReportInput {
   readonly fromDate: string;
   readonly toDate: string;
@@ -13,6 +27,7 @@ export interface PeriodReportInput {
   readonly collaborator?: string;
   readonly expenses: readonly Expense[];
   readonly pettyCashAdjustments: readonly PettyCashAdjustment[];
+  readonly tickets?: readonly TicketImageItem[];
   readonly generatedAt?: Date;
 }
 
@@ -525,8 +540,116 @@ function buildCorporateSheet(
 }
 
 /**
+ * Scales natural image dimensions proportionally so the image fits within maxWidth x maxHeight
+ * without upscaling small receipts.
+ */
+export function scaleTicketDimensions(
+  naturalWidth: number,
+  naturalHeight: number,
+  maxWidth = 320,
+  maxHeight = 420,
+): { readonly width: number; readonly height: number } {
+  if (
+    !Number.isFinite(naturalWidth) ||
+    !Number.isFinite(naturalHeight) ||
+    naturalWidth <= 0 ||
+    naturalHeight <= 0
+  ) {
+    return { width: maxWidth, height: Math.min(maxWidth, maxHeight) };
+  }
+
+  const ratio = Math.min(1, maxWidth / naturalWidth, maxHeight / naturalHeight);
+  return {
+    width: Math.max(1, Math.round(naturalWidth * ratio)),
+    height: Math.max(1, Math.round(naturalHeight * ratio)),
+  };
+}
+
+function buildTicketsSheet(workbook: Workbook, input: PeriodReportInput): void {
+  const sheet = workbook.addWorksheet('Tickets');
+  sheet.columns = [
+    { width: 3 },
+    { width: 16 },
+    { width: 16 },
+    { width: 16 },
+    { width: 4 },
+    { width: 16 },
+    { width: 16 },
+    { width: 16 },
+  ];
+
+  sheet.mergeCells('B2:H2');
+  const titleCell = sheet.getCell('B2');
+  titleCell.value = `COMPROBANTES DE GASTOS — DESDE EL ${formatIsoDateShortYear(
+    input.fromDate,
+  )} HASTA ${formatIsoDateShortYear(input.toDate)}`;
+  styleMagentaBannerCell(titleCell, 11, 'center', true);
+  applyRangeBorder(sheet, 2, 2, 2, 8);
+  sheet.getRow(2).height = 24;
+
+  const tickets = input.tickets ?? [];
+  if (tickets.length === 0) {
+    sheet.mergeCells('B4:H4');
+    const emptyCell = sheet.getCell('B4');
+    emptyCell.value =
+      'No se encontraron comprobantes con imagen adjunta para el período seleccionado.';
+    emptyCell.font = makeCalibriFont({ size: 10, colorArgb: 'FF475569' });
+    emptyCell.alignment = { vertical: 'middle', horizontal: 'center' };
+    sheet.getRow(4).height = 24;
+    return;
+  }
+
+  let currentRow = 4;
+
+  for (let index = 0; index < tickets.length; index += 2) {
+    const pair: readonly TicketImageItem[] =
+      index + 1 < tickets.length ? [tickets[index], tickets[index + 1]] : [tickets[index]];
+
+    sheet.getRow(currentRow).height = 28;
+    let maxImageHeight = 0;
+
+    pair.forEach((ticket, slotIndex) => {
+      const isLeft = slotIndex === 0;
+      const startCol = isLeft ? 2 : 6;
+      const endCol = isLeft ? 4 : 8;
+      const startColLetter = isLeft ? 'B' : 'F';
+      const endColLetter = isLeft ? 'D' : 'H';
+
+      sheet.mergeCells(`${startColLetter}${currentRow}:${endColLetter}${currentRow}`);
+      const headerCell = sheet.getCell(`${startColLetter}${currentRow}`);
+      const methodLabel = ticket.paymentMethod === 'cash' ? 'EFECTIVO' : 'TARJETA';
+      headerCell.value = `${methodLabel} · ${formatIsoDateArg(
+        ticket.purchaseDate,
+      )} · ${ticket.merchant.toUpperCase()} · ${formatArsCurrency(ticket.totalAmount)}`;
+      headerCell.fill = AMOUNT_GRAY_FILL;
+      headerCell.font = makeCalibriFont({ size: 9, bold: true, colorArgb: 'FF000000' });
+      headerCell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
+      applyRangeBorder(sheet, currentRow, currentRow, startCol, endCol);
+
+      const imageId = workbook.addImage({
+        buffer: ticket.buffer,
+        extension: ticket.extension,
+      });
+
+      const scaled = scaleTicketDimensions(ticket.width, ticket.height, 320, 420);
+      if (scaled.height > maxImageHeight) {
+        maxImageHeight = scaled.height;
+      }
+
+      sheet.addImage(imageId, {
+        tl: { col: isLeft ? 1 : 5, row: currentRow },
+        ext: { width: scaled.width, height: scaled.height },
+      });
+    });
+
+    const rowsOccupied = Math.max(1, Math.ceil(maxImageHeight / 20));
+    currentRow += 1 + rowsOccupied + 2;
+  }
+}
+
+/**
  * Dynamically imports exceljs and builds the official corporate workbook
- * containing "Rendicion E." and "Rendicion TC".
+ * containing "Rendicion E.", "Rendicion TC", and "Tickets".
  */
 export async function buildPeriodExcelWorkbook(
   input: PeriodReportInput,
@@ -573,6 +696,7 @@ export async function buildPeriodExcelWorkbook(
 
   buildCorporateSheet(workbook, 'Rendicion E.', input, [...adjustmentRows, ...cashExpenseRows]);
   buildCorporateSheet(workbook, 'Rendicion TC', input, creditCardRows);
+  buildTicketsSheet(workbook, input);
 
   return { workbook, metrics };
 }

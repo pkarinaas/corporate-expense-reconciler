@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Expense } from '../../core/models/expense.model';
 import { PettyCashAdjustment } from '../../core/models/petty-cash.model';
 import {
+  ExcelDownloadResult,
   ExportReportService,
   LoadedPeriodData,
 } from '../../core/services/export-report.service';
@@ -15,7 +16,7 @@ describe('ExportPage', () => {
     typeof vi.fn<(fromDate: string, toDate: string) => Promise<LoadedPeriodData>>
   >;
   let downloadExcelSpy: ReturnType<
-    typeof vi.fn<(input: PeriodReportInput) => Promise<string>>
+    typeof vi.fn<(input: PeriodReportInput) => Promise<ExcelDownloadResult>>
   >;
 
   const sampleData: LoadedPeriodData = {
@@ -87,8 +88,13 @@ describe('ExportPage', () => {
       .fn<(fromDate: string, toDate: string) => Promise<LoadedPeriodData>>()
       .mockResolvedValue(data);
     downloadExcelSpy = vi
-      .fn<(input: PeriodReportInput) => Promise<string>>()
-      .mockResolvedValue('rendicion_gastos_2026-11-01_a_2026-11-30.xlsx');
+      .fn<(input: PeriodReportInput) => Promise<ExcelDownloadResult>>()
+      .mockResolvedValue({
+        fileName: 'rendicion_gastos_2026-11-01_a_2026-11-30.xlsx',
+        embeddedCount: 2,
+        missingCount: 1,
+        failedCount: 0,
+      });
 
     const mockService: Pick<ExportReportService, 'loadPeriodData' | 'downloadExcelReport'> = {
       loadPeriodData: loadPeriodDataSpy,
@@ -226,5 +232,16 @@ describe('ExportPage', () => {
       }),
     );
     expect(element.textContent).toContain('Archivo generado:');
+    expect(element.textContent).toContain(
+      'Excel descargado con 2 comprobantes. 1 gasto no tenía imagen adjunta.',
+    );
+
+    const printSpy = vi.spyOn(window, 'print').mockImplementation(() => undefined);
+    const printButton = Array.from(element.querySelectorAll('button')).find((btn) =>
+      btn.textContent?.includes('Imprimir / PDF'),
+    ) as HTMLButtonElement;
+    expect(printButton.disabled).toBe(false);
+    printButton.click();
+    expect(printSpy).toHaveBeenCalledTimes(1);
   });
 });

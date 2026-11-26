@@ -6,6 +6,7 @@ import {
   buildPeriodExcelReport,
   buildPeriodExcelWorkbook,
   calculatePeriodReportMetrics,
+  scaleTicketDimensions,
 } from './excel-report-builder';
 
 function makeExpense(overrides: Partial<Expense> = {}): Expense {
@@ -137,7 +138,11 @@ describe('excel-report-builder', () => {
       pettyCashAdjustments: adjustments,
     });
 
-    expect(workbook.worksheets.map((ws) => ws.name)).toEqual(['Rendicion E.', 'Rendicion TC']);
+    expect(workbook.worksheets.map((ws) => ws.name)).toEqual([
+      'Rendicion E.',
+      'Rendicion TC',
+      'Tickets',
+    ]);
 
     const cashSheet = workbook.getWorksheet('Rendicion E.')!;
     expect(cashSheet.getColumn(1).width).toBe(3);
@@ -363,6 +368,84 @@ describe('excel-report-builder', () => {
     expect(formulaValue.formula).toBe('SUM(G9:G9)');
     // ExcelJS omits falsy numeric cached results (0) from the getter object while Excel evaluates SUM(G9:G9) as 0.
     expect(formulaValue.result ?? 0).toBe(0);
+
+    const ticketsSheet = workbook.getWorksheet('Tickets')!;
+    expect(ticketsSheet.getCell('B2').value).toBe(
+      'COMPROBANTES DE GASTOS — DESDE EL 01/10/26 HASTA 31/10/26',
+    );
+    expect(ticketsSheet.getCell('B4').value).toBe(
+      'No se encontraron comprobantes con imagen adjunta para el período seleccionado.',
+    );
+  });
+
+  it('embeds ticket images in a 2-column grid on Tickets sheet and scales proportionally', async () => {
+    expect(scaleTicketDimensions(1600, 1200, 320, 420)).toEqual({ width: 320, height: 240 });
+    expect(scaleTicketDimensions(200, 300, 320, 420)).toEqual({ width: 200, height: 300 });
+    expect(scaleTicketDimensions(600, 1200, 320, 420)).toEqual({ width: 210, height: 420 });
+
+    const jpegBuffer = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]).buffer;
+    const pngBuffer = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).buffer;
+
+    const { workbook } = await buildPeriodExcelWorkbook({
+      fromDate: '2026-10-01',
+      toDate: '2026-10-31',
+      expenses: [],
+      pettyCashAdjustments: [],
+      tickets: [
+        {
+          expenseId: 'cash-1',
+          paymentMethod: 'cash',
+          purchaseDate: '2026-10-10',
+          merchant: 'Kiosco Central',
+          totalAmount: 3500,
+          buffer: jpegBuffer,
+          extension: 'jpeg',
+          width: 640,
+          height: 480,
+        },
+        {
+          expenseId: 'tc-1',
+          paymentMethod: 'credit_card',
+          purchaseDate: '2026-10-15',
+          merchant: 'YPF S.A.',
+          totalAmount: 45200,
+          buffer: pngBuffer,
+          extension: 'png',
+          width: 800,
+          height: 1200,
+        },
+      ],
+    });
+
+    const ticketsSheet = workbook.getWorksheet('Tickets')!;
+    expect(ticketsSheet.getCell('B4').value).toBe(
+      'EFECTIVO · 10/10/2026 · KIOSCO CENTRAL · $ 3.500,00',
+    );
+    expect(ticketsSheet.getCell('F4').value).toBe(
+      'TARJETA · 15/10/2026 · YPF S.A. · $ 45.200,00',
+    );
+    expect(ticketsSheet.getImages()).toHaveLength(2);
+
+    const serialized = await buildPeriodExcelReport({
+      fromDate: '2026-10-01',
+      toDate: '2026-10-31',
+      expenses: [],
+      pettyCashAdjustments: [],
+      tickets: [
+        {
+          expenseId: 'cash-1',
+          paymentMethod: 'cash',
+          purchaseDate: '2026-10-10',
+          merchant: 'Kiosco Central',
+          totalAmount: 3500,
+          buffer: jpegBuffer,
+          extension: 'jpeg',
+          width: 320,
+          height: 240,
+        },
+      ],
+    });
+    expect(serialized.buffer.byteLength).toBeGreaterThan(1000);
   });
 
   it('serializes a valid .xlsx ArrayBuffer and builds the expected filename', async () => {
