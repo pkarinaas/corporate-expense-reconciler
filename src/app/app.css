@@ -1,0 +1,50 @@
+.pwa-banner {
+  width: 100%;
+  padding: 0.55rem 1rem;
+  font-size: 0.875rem;
+  line-height: 1.35;
+  text-align: center;
+}
+
+.pwa-banner-offline {
+  background-color: #fffbeb;
+  border-bottom: 1px solid #fde68a;
+  color: #92400e;
+}
+
+.pwa-banner-update {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  background-color: #eff6ff;
+  border-bottom: 1px solid #bfdbfe;
+  color: #1e3a8a;
+}
+
+.pwa-update-btn {
+  padding: 0.35rem 0.85rem;
+  border: none;
+  border-radius: 8px;
+  background-color: #1d4ed8;
+  color: #ffffff;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pwa-update-btn:hover:not(:disabled) {
+  background-color: #1e40af;
+}
+
+.pwa-update-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+@media print {
+  .pwa-banner {
+    display: none;
+  }
+}

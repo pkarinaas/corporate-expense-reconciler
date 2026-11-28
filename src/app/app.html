@@ -1,1 +1,21 @@
+@if (!isOnline()) {
+  <div class="pwa-banner pwa-banner-offline no-print" role="status" aria-live="polite">
+    Sin conexión a internet. Algunas funciones requieren conexión para guardar o sincronizar datos.
+  </div>
+}
+
+@if (updateAvailable()) {
+  <div class="pwa-banner pwa-banner-update no-print" role="status" aria-live="polite">
+    <span>Hay una nueva versión disponible.</span>
+    <button
+      type="button"
+      class="pwa-update-btn"
+      [disabled]="isApplyingUpdate()"
+      (click)="onApplyUpdate()"
+    >
+      Actualizar
+    </button>
+  </div>
+}
+
 <router-outlet />

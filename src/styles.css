@@ -10,3 +10,31 @@ body {
   color: #0f172a;
   background-color: #f4f6f9;
 }
+
+@page {
+  size: A4 portrait;
+  margin: 12mm;
+}
+
+@media print {
+  body {
+    background-color: #ffffff;
+    color: #000000;
+  }
+
+  .shell-header,
+  nav,
+  .no-print {
+    display: none !important;
+  }
+
+  .shell-layout {
+    background-color: #ffffff !important;
+  }
+
+  .shell-content {
+    max-width: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+}

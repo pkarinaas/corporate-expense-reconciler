@@ -1,0 +1,194 @@
+<section class="card preview-section" aria-labelledby="preview-heading">
+  <header class="preview-header">
+    <h2 id="preview-heading" class="section-title">Vista previa del detalle</h2>
+  </header>
+
+  <nav class="tabs-bar" aria-label="Detalle del período">
+    <button
+      type="button"
+      class="tab-btn"
+      [class.tab-btn-active]="activeTab() === 'credit_card'"
+      (click)="selectTab('credit_card')"
+    >
+      Tarjeta ({{ creditCardRows().length }})
+    </button>
+
+    <button
+      type="button"
+      class="tab-btn"
+      [class.tab-btn-active]="activeTab() === 'cash'"
+      (click)="selectTab('cash')"
+    >
+      Efectivo ({{ cashRows().length }})
+    </button>
+
+    <button
+      type="button"
+      class="tab-btn"
+      [class.tab-btn-active]="activeTab() === 'petty_cash'"
+      (click)="selectTab('petty_cash')"
+    >
+      Caja chica ({{ adjustmentRows().length }})
+    </button>
+  </nav>
+
+  @if (loadError(); as error) {
+    <div class="alert-error" role="alert">
+      <span>{{ error }}</span>
+      <button type="button" class="btn-outline" (click)="onRetry()">Reintentar</button>
+    </div>
+  } @else if (isLoading()) {
+    <div class="loading-box" role="status" aria-live="polite">
+      <div class="skeleton-row"></div>
+      <div class="skeleton-row"></div>
+    </div>
+  } @else if (activeTab() === 'credit_card') {
+    @if (creditCardRows().length === 0) {
+      <p class="empty-text">No hay gastos con tarjeta de crédito en este período.</p>
+    } @else {
+      <div class="mobile-list">
+        @for (row of creditCardRows(); track row.id) {
+          <article class="mobile-item">
+            <div class="item-top">
+              <strong class="item-title">{{ row.merchant }}</strong>
+              <strong class="item-amount">{{ row.formattedAmount }}</strong>
+            </div>
+            <div class="item-meta">
+              <span>{{ row.dateLabel }} · {{ row.concept }}</span>
+              <span
+                class="badge"
+                [class.badge-matched]="row.isMatched"
+                [class.badge-pending]="!row.isMatched"
+              >
+                {{ row.statusLabel }}
+              </span>
+            </div>
+          </article>
+        }
+      </div>
+
+      <table class="desktop-table">
+        <thead>
+          <tr>
+            <th>Fecha</th>
+            <th>Razón Social</th>
+            <th>Concepto</th>
+            <th>Comprobante</th>
+            <th>Estado</th>
+            <th class="col-right">Importe</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of creditCardRows(); track row.id) {
+            <tr>
+              <td>{{ row.dateLabel }}</td>
+              <td>{{ row.merchant }}</td>
+              <td>{{ row.concept }}</td>
+              <td>{{ row.receiptNumber }}</td>
+              <td>
+                <span
+                  class="badge"
+                  [class.badge-matched]="row.isMatched"
+                  [class.badge-pending]="!row.isMatched"
+                >
+                  {{ row.statusLabel }}
+                </span>
+              </td>
+              <td class="col-right tabular-num">{{ row.formattedAmount }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  } @else if (activeTab() === 'cash') {
+    @if (cashRows().length === 0) {
+      <p class="empty-text">No hay gastos en efectivo en este período.</p>
+    } @else {
+      <div class="mobile-list">
+        @for (row of cashRows(); track row.id) {
+          <article class="mobile-item">
+            <div class="item-top">
+              <strong class="item-title">{{ row.merchant }}</strong>
+              <strong class="item-amount">{{ row.formattedAmount }}</strong>
+            </div>
+            <span class="item-meta">
+              {{ row.dateLabel }} · {{ row.concept }} · Comp: {{ row.receiptNumber }}
+            </span>
+          </article>
+        }
+      </div>
+
+      <table class="desktop-table">
+        <thead>
+          <tr>
+            <th>Fecha</th>
+            <th>Razón Social</th>
+            <th>Concepto</th>
+            <th>Comprobante</th>
+            <th class="col-right">Importe</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of cashRows(); track row.id) {
+            <tr>
+              <td>{{ row.dateLabel }}</td>
+              <td>{{ row.merchant }}</td>
+              <td>{{ row.concept }}</td>
+              <td>{{ row.receiptNumber }}</td>
+              <td class="col-right tabular-num">{{ row.formattedAmount }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  } @else if (activeTab() === 'petty_cash') {
+    @if (adjustmentRows().length === 0) {
+      <p class="empty-text">No hay movimientos de caja chica en este período.</p>
+    } @else {
+      <div class="mobile-list">
+        @for (row of adjustmentRows(); track row.id) {
+          <article class="mobile-item">
+            <div class="item-top">
+              <strong class="item-title">{{ row.concept }}</strong>
+              <strong
+                class="item-amount"
+                [class.amount-positive]="row.isPositiveOrZero"
+                [class.amount-negative]="!row.isPositiveOrZero"
+              >
+                {{ row.formattedImpact }}
+              </strong>
+            </div>
+            <span class="item-meta">{{ row.dateLabel }} · {{ row.typeLabel }}</span>
+          </article>
+        }
+      </div>
+
+      <table class="desktop-table">
+        <thead>
+          <tr>
+            <th>Fecha</th>
+            <th>Concepto</th>
+            <th>Tipo</th>
+            <th class="col-right">Importe</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of adjustmentRows(); track row.id) {
+            <tr>
+              <td>{{ row.dateLabel }}</td>
+              <td>{{ row.concept }}</td>
+              <td>{{ row.typeLabel }}</td>
+              <td
+                class="col-right tabular-num"
+                [class.amount-positive]="row.isPositiveOrZero"
+                [class.amount-negative]="!row.isPositiveOrZero"
+              >
+                {{ row.formattedImpact }}
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  }
+</section>
