@@ -118,6 +118,7 @@
 }
 
 .filter-field {
+  min-width: 0;
   gap: 0.3rem;
 }
 
@@ -141,9 +142,7 @@
 }
 
 .field-input:focus {
-  outline: none;
-  border-color: #1d4ed8;
-  box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.15);
+  outline: 2px solid #1d4ed8;
 }
 
 .view-tabs,
@@ -179,7 +178,7 @@
 
 .chip-btn {
   min-height: 40px;
-  padding: 0.45rem 0.75rem;
+  padding: 0.45rem 0.5rem;
   color: #475569;
   font-size: 0.875rem;
 }
@@ -313,6 +312,10 @@
 .expense-merchant,
 .expense-amount {
   font-size: 1rem;
+}
+
+.expense-merchant {
+  overflow-wrap: anywhere;
 }
 
 .expense-amount {
