@@ -35,7 +35,6 @@
   color: #0f172a;
 }
 
-.page-subtitle,
 .dropzone-hint,
 .metric-label,
 .draft-line-date,
@@ -147,6 +146,7 @@
 }
 
 .form-field {
+  min-width: 0;
   gap: 0.3rem;
 }
 
