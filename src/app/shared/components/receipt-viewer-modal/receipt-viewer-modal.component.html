@@ -1,0 +1,68 @@
+<div class="modal-overlay">
+  <button
+    type="button"
+    class="modal-backdrop-btn"
+    aria-label="Cerrar visor de comprobante"
+    (click)="onClose()"
+  ></button>
+
+  <section
+    class="modal-dialog"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="receipt-viewer-title"
+  >
+    <header class="modal-header">
+      <div class="header-meta">
+        <h2 id="receipt-viewer-title" class="modal-title">{{ title() }}</h2>
+        @if (subtitle() || amount()) {
+          <div class="header-details">
+            @if (subtitle(); as subtitleText) {
+              <span>{{ subtitleText }}</span>
+            }
+            @if (amount(); as amountText) {
+              <span class="header-amount">{{ amountText }}</span>
+            }
+          </div>
+        }
+      </div>
+
+      <button type="button" class="close-btn" aria-label="Cerrar" (click)="onClose()">×</button>
+    </header>
+
+    <div class="modal-body">
+      @if (loading()) {
+        <div class="loading-state" role="status" aria-live="polite">
+          <span class="spinner" aria-hidden="true"></span>
+          <span>Cargando comprobante...</span>
+        </div>
+      } @else if (activeError(); as errorMessage) {
+        <div class="error-state" role="alert">
+          <p class="error-text">{{ errorMessage }}</p>
+          <button type="button" class="btn-primary" (click)="onRetry()">Reintentar</button>
+        </div>
+      } @else if (imageUrl(); as url) {
+        <img
+          [src]="url"
+          [alt]="'Comprobante de ' + title()"
+          class="receipt-image"
+          (error)="onImageError()"
+        />
+      }
+    </div>
+
+    <footer class="modal-footer">
+      @if (!loading() && !activeError() && imageUrl(); as openUrl) {
+        <a
+          class="btn-link"
+          [href]="openUrl"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Abrir imagen
+        </a>
+      }
+      <button type="button" class="btn-secondary" (click)="onClose()">Cerrar</button>
+    </footer>
+  </section>
+</div>

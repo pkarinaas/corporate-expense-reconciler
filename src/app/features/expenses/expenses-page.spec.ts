@@ -110,7 +110,7 @@ describe('ExpensesPage', () => {
     expect(element.textContent).toContain('2 comprobantes');
 
     const previewButtons = Array.from(element.querySelectorAll('.action-btn')).filter((btn) =>
-      btn.textContent?.includes('Ver foto'),
+      btn.textContent?.includes('Ver ticket'),
     );
     expect(previewButtons.length).toBe(1);
   });
@@ -178,19 +178,52 @@ describe('ExpensesPage', () => {
     expect(element.querySelector('.summary-amount-primary')?.textContent).toContain('$ 100.000,00');
   });
 
-  it('opens signed URL receipt preview modal when clicking Ver foto', async () => {
+  it('opens signed URL receipt viewer modal on Ver ticket, caches URL, and retries on failure', async () => {
     const element = fixture.nativeElement as HTMLElement;
-    const viewPhotoBtn = Array.from(element.querySelectorAll('.action-btn')).find((btn) =>
-      btn.textContent?.includes('Ver foto'),
+    const viewTicketBtn = Array.from(element.querySelectorAll('.action-btn-ticket')).find((btn) =>
+      btn.textContent?.includes('Ver ticket'),
     ) as HTMLButtonElement;
 
-    viewPhotoBtn.click();
+    expect(viewTicketBtn).toBeTruthy();
+
+    getReceiptSignedUrlSpy.mockRejectedValueOnce(new Error('Storage temporalmente no disponible.'));
+
+    viewTicketBtn.click();
     await fixture.whenStable();
 
+    expect(getReceiptSignedUrlSpy).toHaveBeenCalledTimes(1);
     expect(getReceiptSignedUrlSpy).toHaveBeenCalledWith('user-1/2026/11/exp-card.jpg');
+    expect(element.querySelector('.modal-title')?.textContent?.trim()).toBe('YPF S.A.');
+    expect(element.querySelector('.header-details')?.textContent).toContain(
+      '20/11/2026 · Combustible · Tarjeta',
+    );
+    expect(element.querySelector('.header-amount')?.textContent?.trim()).toBe('$ 100.000,00');
+    expect(element.querySelector('.error-text')?.textContent?.trim()).toBe(
+      'Storage temporalmente no disponible.',
+    );
+
+    const retryBtn = element.querySelector('.error-state .btn-primary') as HTMLButtonElement;
+    retryBtn.click();
+    await fixture.whenStable();
+
+    expect(getReceiptSignedUrlSpy).toHaveBeenCalledTimes(2);
     const modalImage = element.querySelector('.receipt-image') as HTMLImageElement;
     expect(modalImage).toBeTruthy();
     expect(modalImage.src).toContain('signed-receipt.jpg');
+
+    const closeBtn = element.querySelector('.close-btn') as HTMLButtonElement;
+    closeBtn.click();
+    await fixture.whenStable();
+
+    expect(element.querySelector('app-receipt-viewer-modal')).toBeNull();
+
+    viewTicketBtn.click();
+    await fixture.whenStable();
+
+    expect(getReceiptSignedUrlSpy).toHaveBeenCalledTimes(2);
+    expect((element.querySelector('.receipt-image') as HTMLImageElement).src).toContain(
+      'signed-receipt.jpg',
+    );
   });
 
   it('opens delete confirmation modal, deletes expense, and updates local list', async () => {
