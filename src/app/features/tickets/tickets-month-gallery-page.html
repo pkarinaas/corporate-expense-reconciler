@@ -1,0 +1,112 @@
+<section class="gallery-page" aria-labelledby="gallery-month-title">
+  <header class="gallery-header">
+    <a routerLink="/tickets" class="back-link">← Volver a meses</a>
+
+    @if (monthMetadata(); as metadata) {
+      <h1 id="gallery-month-title" class="page-title">{{ metadata.title }}</h1>
+      @if (!isLoading() && !loadError()) {
+        <p class="page-subtitle">{{ monthSummaryLabel() }}</p>
+      }
+    } @else {
+      <h1 id="gallery-month-title" class="page-title">Tickets del mes</h1>
+    }
+  </header>
+
+  @if (isLoading()) {
+    <div class="gallery-grid" role="status" aria-label="Cargando comprobantes del mes">
+      <div class="skeleton-tile"></div>
+      <div class="skeleton-tile"></div>
+      <div class="skeleton-tile"></div>
+      <div class="skeleton-tile"></div>
+    </div>
+  } @else if (loadError(); as error) {
+    <div class="alert-error" role="alert">
+      <span>{{ error }}</span>
+      @if (monthMetadata()) {
+        <button type="button" class="btn-outline" (click)="retryLoad()">Reintentar</button>
+      }
+    </div>
+  } @else if (items().length === 0) {
+    <section class="card empty-state">
+      <p class="empty-text">No hay comprobantes con imagen registrados en este mes.</p>
+      <a routerLink="/capture" class="btn-primary">Capturar comprobante</a>
+    </section>
+  } @else {
+    <div class="gallery-grid">
+      @for (item of items(); track item.expense.id) {
+        <article class="card ticket-card">
+          <div class="ticket-media">
+            @if (item.isRetrying) {
+              <div class="media-placeholder" role="status" aria-label="Reintentando carga">
+                <span class="spinner" aria-hidden="true"></span>
+                <span class="placeholder-text">Cargando...</span>
+              </div>
+            } @else if (item.signedUrl; as url) {
+              <button
+                type="button"
+                class="ticket-media-btn"
+                [attr.aria-label]="'Ver ticket de ' + item.expense.merchant"
+                (click)="openTicketModal(item.expense.id)"
+              >
+                <img
+                  [src]="url"
+                  [alt]="'Comprobante de ' + item.expense.merchant"
+                  class="ticket-thumb"
+                  loading="lazy"
+                  (error)="onThumbnailError(item.expense.id)"
+                />
+              </button>
+            } @else {
+              <div class="media-placeholder">
+                <span class="placeholder-error">No se pudo cargar</span>
+                <button
+                  type="button"
+                  class="btn-retry-thumb"
+                  (click)="retryTicketImage(item.expense.id)"
+                >
+                  Reintentar
+                </button>
+              </div>
+            }
+          </div>
+
+          <button
+            type="button"
+            class="ticket-footer"
+            [attr.aria-label]="'Abrir detalle de ' + item.expense.merchant"
+            (click)="openTicketModal(item.expense.id)"
+          >
+            <span class="ticket-merchant">{{ item.expense.merchant }}</span>
+            <span class="ticket-date">{{ item.formattedDate }}</span>
+            <div class="ticket-badges">
+              <span
+                class="badge"
+                [class.badge-card]="item.expense.payment_method === 'credit_card'"
+                [class.badge-cash]="item.expense.payment_method === 'cash'"
+              >
+                {{ item.paymentLabel }}
+              </span>
+              <span class="badge" [class]="item.statusClass">
+                {{ item.statusLabel }}
+              </span>
+            </div>
+            <span class="ticket-amount">{{ item.formattedAmount }}</span>
+          </button>
+        </article>
+      }
+    </div>
+  }
+
+  @if (selectedTicket(); as active) {
+    <app-receipt-viewer-modal
+      [title]="active.expense.merchant"
+      [subtitle]="selectedModalSubtitle()"
+      [amount]="active.formattedAmount"
+      [imageUrl]="active.signedUrl"
+      [loading]="active.isRetrying"
+      [error]="active.imageError"
+      (retry)="retryTicketImage(active.expense.id)"
+      (closed)="closeTicketModal()"
+    />
+  }
+</section>

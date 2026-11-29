@@ -87,7 +87,8 @@
   gap: 0.9rem;
 }
 
-.filters-grid {
+.filters-grid,
+.summary-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0.75rem;
@@ -145,24 +146,16 @@
   outline: 2px solid #1d4ed8;
 }
 
-.view-tabs,
-.filter-chips,
-.summary-grid {
+.view-tabs {
   display: grid;
-}
-
-.view-tabs,
-.filter-chips {
+  grid-template-columns: 1fr 1fr;
   gap: 0.5rem;
 }
 
-.view-tabs,
-.summary-grid {
-  grid-template-columns: 1fr 1fr;
-}
-
 .filter-chips {
+  display: grid;
   grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
 }
 
 .chip-btn,
@@ -184,17 +177,14 @@
 }
 
 .chip-btn-active,
-.badge-card {
+.badge-card,
+.action-btn-ticket {
   background: #eff6ff;
   color: #1d4ed8;
 }
 
 .chip-btn-active {
   border-color: #1d4ed8;
-}
-
-.summary-grid {
-  gap: 0.75rem;
 }
 
 .summary-card {
@@ -327,21 +317,16 @@
 .expense-actions {
   display: flex;
   flex-wrap: wrap;
+  gap: 0.45rem;
 }
 
 .expense-meta {
-  gap: 0.4rem;
   font-size: 0.875rem;
 }
 
 .expense-bottom-row {
   flex-wrap: wrap;
   margin-top: 0.2rem;
-}
-
-.badge-group,
-.expense-actions {
-  gap: 0.45rem;
 }
 
 .badge {
@@ -364,6 +349,14 @@
 
 .action-btn:hover {
   background: #f8fafc;
+}
+
+.action-btn-ticket {
+  border-color: #bfdbfe;
+}
+
+.action-btn-ticket:hover {
+  background: #dbeafe;
 }
 
 .action-btn-danger {
