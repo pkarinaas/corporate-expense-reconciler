@@ -2,6 +2,9 @@ import { DestroyRef, Injectable, InjectionToken, inject, signal } from '@angular
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { SwUpdate } from '@angular/service-worker';
 
+/** Minimum interval between foreground Service Worker update checks (60 seconds). */
+export const PWA_UPDATE_CHECK_COOLDOWN_MS = 60_000;
+
 /**
  * Injection token providing a page reload callback so service worker
  * updates can be tested cleanly without mutating global window.location.
@@ -29,6 +32,8 @@ export class PwaStatusService {
     typeof navigator !== 'undefined' ? navigator.onLine : true,
   );
   private readonly updateAvailableState = signal<boolean>(false);
+
+  private lastUpdateCheckAt: number | null = null;
 
   /** Whether the browser currently reports network connectivity. */
   readonly isOnline = this.onlineState.asReadonly();
@@ -62,6 +67,18 @@ export class PwaStatusService {
             this.updateAvailableState.set(true);
           }
         });
+
+      if (typeof document !== 'undefined') {
+        const handleVisibilityChange = (): void => {
+          this.checkForUpdateOnForeground();
+        };
+
+        document.addEventListener('visibilitychange', handleVisibilityChange);
+
+        this.destroyRef.onDestroy(() => {
+          document.removeEventListener('visibilitychange', handleVisibilityChange);
+        });
+      }
     }
   }
 
@@ -75,5 +92,29 @@ export class PwaStatusService {
 
     await this.swUpdate.activateUpdate();
     this.reloadPage();
+  }
+
+  private checkForUpdateOnForeground(): void {
+    if (
+      !this.swUpdate?.isEnabled ||
+      typeof document === 'undefined' ||
+      document.visibilityState !== 'visible' ||
+      !this.onlineState()
+    ) {
+      return;
+    }
+
+    const now = Date.now();
+    if (
+      this.lastUpdateCheckAt !== null &&
+      now - this.lastUpdateCheckAt < PWA_UPDATE_CHECK_COOLDOWN_MS
+    ) {
+      return;
+    }
+
+    this.lastUpdateCheckAt = now;
+    void this.swUpdate.checkForUpdate().catch(() => {
+      // Silently ignore transient network or Service Worker check errors.
+    });
   }
 }
