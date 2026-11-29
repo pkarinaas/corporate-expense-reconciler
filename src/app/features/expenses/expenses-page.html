@@ -193,13 +193,13 @@
             </div>
 
             <div class="expense-actions">
-              @if (item.expense.receipt_storage_path) {
+              @if (item.hasReceipt) {
                 <button
                   type="button"
-                  class="action-btn"
+                  class="action-btn action-btn-ticket"
                   (click)="openReceiptPreview(item.expense)"
                 >
-                  Ver foto
+                  Ver ticket
                 </button>
               }
               <button type="button" class="action-btn" (click)="openEditModal(item.expense)">
@@ -220,11 +220,14 @@
   }
 
   @if (previewExpense(); as targetPreview) {
-    <app-receipt-preview-modal
-      [merchant]="targetPreview.merchant"
+    <app-receipt-viewer-modal
+      [title]="targetPreview.merchant"
+      [subtitle]="previewSubtitle()"
+      [amount]="previewAmount()"
       [imageUrl]="previewUrl()"
-      [isLoading]="isLoadingPreview()"
-      [errorMessage]="previewError()"
+      [loading]="isLoadingPreview()"
+      [error]="previewError()"
+      (retry)="retryReceiptPreview()"
       (closed)="closeReceiptPreview()"
     />
   }

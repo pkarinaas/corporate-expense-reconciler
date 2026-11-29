@@ -17,7 +17,7 @@ import { ExpenseService } from '../../core/services/expense.service';
 import { ExpenseDeleteModal } from './components/expense-delete-modal/expense-delete-modal';
 import { ExpenseEditModal } from './components/expense-edit-modal/expense-edit-modal';
 import { PettyCashSection } from './components/petty-cash-section/petty-cash-section';
-import { ReceiptPreviewModal } from './components/receipt-preview-modal/receipt-preview-modal';
+import { ReceiptViewerModalComponent } from '../../shared/components/receipt-viewer-modal/receipt-viewer-modal.component';
 import {
   formatArsCurrency,
   formatDisplayDate,
@@ -36,6 +36,7 @@ export interface ExpenseListItemView {
   readonly paymentLabel: string;
   readonly statusLabel: string;
   readonly statusClass: string;
+  readonly hasReceipt: boolean;
 }
 
 export interface ExpensesSummary {
@@ -50,6 +51,7 @@ export interface ExpensesSummary {
 }
 
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const SIGNED_URL_CACHE_TTL_MS = 240_000;
 
 function getStatusBadgeClass(status: ExpenseStatus): string {
   switch (status) {
@@ -81,7 +83,7 @@ function sortExpensesDescending(items: readonly Expense[]): Expense[] {
   selector: 'app-expenses-page',
   imports: [
     RouterLink,
-    ReceiptPreviewModal,
+    ReceiptViewerModalComponent,
     ExpenseEditModal,
     ExpenseDeleteModal,
     PettyCashSection,
@@ -95,6 +97,10 @@ export class ExpensesPage implements OnInit {
 
   private loadSequence = 0;
   private previewSequence = 0;
+  private readonly signedUrlCache = new Map<
+    string,
+    { readonly url: string; readonly expiresAt: number }
+  >();
 
   private readonly initialRange = getCurrentMonthDateRange();
 
@@ -158,8 +164,29 @@ export class ExpensesPage implements OnInit {
       paymentLabel: getPaymentMethodLabel(expense.payment_method),
       statusLabel: getExpenseStatusLabel(expense.status),
       statusClass: getStatusBadgeClass(expense.status),
+      hasReceipt: Boolean(expense.receipt_storage_path?.trim()),
     })),
   );
+
+  protected readonly previewSubtitle = computed<string | null>(() => {
+    const target = this.previewExpense();
+    if (!target) {
+      return null;
+    }
+
+    const parts = [
+      formatDisplayDate(target.purchase_date),
+      target.concept.trim(),
+      getPaymentMethodLabel(target.payment_method),
+    ].filter((part) => part.length > 0);
+
+    return parts.join(' · ') || null;
+  });
+
+  protected readonly previewAmount = computed<string | null>(() => {
+    const target = this.previewExpense();
+    return target ? formatArsCurrency(target.total_amount) : null;
+  });
 
   protected readonly summary = computed<ExpensesSummary>(() => {
     let totalAmount = 0;
@@ -252,8 +279,9 @@ export class ExpensesPage implements OnInit {
     void this.loadExpensesForRange(from, to);
   }
 
-  protected async openReceiptPreview(expense: Expense): Promise<void> {
-    if (!expense.receipt_storage_path) {
+  protected async openReceiptPreview(expense: Expense, forceRefresh = false): Promise<void> {
+    const storagePath = expense.receipt_storage_path?.trim();
+    if (!storagePath) {
       return;
     }
 
@@ -261,13 +289,27 @@ export class ExpensesPage implements OnInit {
     this.previewExpense.set(expense);
     this.previewUrl.set(null);
     this.previewError.set(null);
+
+    if (!forceRefresh) {
+      const cached = this.signedUrlCache.get(storagePath);
+      if (cached && cached.expiresAt > Date.now()) {
+        this.isLoadingPreview.set(false);
+        this.previewUrl.set(cached.url);
+        return;
+      }
+    }
+
     this.isLoadingPreview.set(true);
 
     try {
-      const signedUrl = await this.expenseService.getReceiptSignedUrl(expense.receipt_storage_path);
+      const signedUrl = await this.expenseService.getReceiptSignedUrl(storagePath);
       if (sequence !== this.previewSequence) {
         return;
       }
+      this.signedUrlCache.set(storagePath, {
+        url: signedUrl,
+        expiresAt: Date.now() + SIGNED_URL_CACHE_TTL_MS,
+      });
       this.previewUrl.set(signedUrl);
     } catch (error: unknown) {
       if (sequence !== this.previewSequence) {
@@ -283,6 +325,17 @@ export class ExpensesPage implements OnInit {
         this.isLoadingPreview.set(false);
       }
     }
+  }
+
+  protected retryReceiptPreview(): void {
+    const target = this.previewExpense();
+    const storagePath = target?.receipt_storage_path?.trim();
+    if (!target || !storagePath) {
+      return;
+    }
+
+    this.signedUrlCache.delete(storagePath);
+    void this.openReceiptPreview(target, true);
   }
 
   protected closeReceiptPreview(): void {
@@ -363,6 +416,10 @@ export class ExpensesPage implements OnInit {
 
     try {
       await this.expenseService.deleteExpense(target);
+      const storagePath = target.receipt_storage_path?.trim();
+      if (storagePath) {
+        this.signedUrlCache.delete(storagePath);
+      }
       this.expenses.update((items) => items.filter((item) => item.id !== target.id));
       this.deletingExpense.set(null);
       this.successMessage.set('Gasto eliminado correctamente.');
