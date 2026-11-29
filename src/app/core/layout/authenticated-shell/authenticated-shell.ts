@@ -2,13 +2,16 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
 
-interface NavItem {
+export type NavItemIcon = 'capture' | 'expenses' | 'tickets' | 'reconcile' | 'export';
+
+export interface NavItem {
   readonly path: string;
   readonly label: string;
+  readonly icon: NavItemIcon;
 }
 
 /**
- * Minimal authenticated layout shell with primary navigation and sign-out action.
+ * Minimal authenticated layout shell with responsive 5-tab navigation and sign-out action.
  */
 @Component({
   selector: 'app-authenticated-shell',
@@ -24,10 +27,11 @@ export class AuthenticatedShell {
   protected readonly isLoading = this.authService.isLoading;
 
   protected readonly navItems: readonly NavItem[] = [
-    { path: '/capture', label: 'Capturar' },
-    { path: '/expenses', label: 'Gastos' },
-    { path: '/reconcile', label: 'Conciliar' },
-    { path: '/export', label: 'Exportar' },
+    { path: '/capture', label: 'Capturar', icon: 'capture' },
+    { path: '/expenses', label: 'Gastos', icon: 'expenses' },
+    { path: '/tickets', label: 'Tickets', icon: 'tickets' },
+    { path: '/reconcile', label: 'Conciliar', icon: 'reconcile' },
+    { path: '/export', label: 'Exportar', icon: 'export' },
   ];
 
   protected async onSignOut(): Promise<void> {

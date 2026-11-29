@@ -22,13 +22,25 @@ export const routes: Routes = [
         redirectTo: 'capture',
       },
       {
+        path: 'capture',
+        loadComponent: () => import('./features/capture/capture-page').then((m) => m.CapturePage),
+      },
+      {
         path: 'expenses',
         loadComponent: () =>
           import('./features/expenses/expenses-page').then((m) => m.ExpensesPage),
       },
       {
-        path: 'capture',
-        loadComponent: () => import('./features/capture/capture-page').then((m) => m.CapturePage),
+        path: 'tickets',
+        loadComponent: () =>
+          import('./features/tickets/tickets-months-page').then((m) => m.TicketsMonthsPage),
+      },
+      {
+        path: 'tickets/:yearMonth',
+        loadComponent: () =>
+          import('./features/tickets/tickets-month-gallery-page').then(
+            (m) => m.TicketsMonthGalleryPage,
+          ),
       },
       {
         path: 'reconcile',
