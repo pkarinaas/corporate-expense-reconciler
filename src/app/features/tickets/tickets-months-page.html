@@ -1,0 +1,49 @@
+<section class="tickets-page" aria-labelledby="tickets-months-title">
+  <header class="page-header">
+    <h1 id="tickets-months-title" class="page-title">Tickets por mes</h1>
+    <p class="page-subtitle">
+      Consultá tus comprobantes cargados ordenados del mes más reciente al más antiguo.
+    </p>
+  </header>
+
+  @if (isLoading()) {
+    <div class="months-grid" role="status" aria-label="Cargando meses con tickets">
+      <div class="skeleton-card"></div>
+      <div class="skeleton-card"></div>
+      <div class="skeleton-card"></div>
+    </div>
+  } @else if (loadError(); as error) {
+    <div class="alert alert-error" role="alert">
+      <span>{{ error }}</span>
+      <button type="button" class="btn-outline" (click)="retryLoad()">Reintentar</button>
+    </div>
+  } @else if (monthGroups().length === 0) {
+    <section class="card empty-state">
+      <p class="empty-title">Todavía no subiste comprobantes con imagen.</p>
+      <p class="empty-text">
+        Cuando captures un ticket desde la cámara o galería, aparecerá organizado aquí por mes.
+      </p>
+      <a routerLink="/capture" class="btn-primary">Capturar comprobante</a>
+    </section>
+  } @else {
+    <div class="months-grid">
+      @for (group of monthGroups(); track group.yearMonth) {
+        <a
+          class="card month-card"
+          [routerLink]="['/tickets', group.yearMonth]"
+          [attr.aria-label]="group.title + ', ' + group.countLabel + ', ' + group.dateRangeLabel"
+        >
+          <div class="month-top-row">
+            <h2 class="month-title">{{ group.title }}</h2>
+            <span class="count-badge">{{ group.countLabel }}</span>
+          </div>
+
+          <div class="month-bottom-row">
+            <span class="month-range">{{ group.dateRangeLabel }}</span>
+            <span class="month-arrow" aria-hidden="true">→</span>
+          </div>
+        </a>
+      }
+    </div>
+  }
+</section>
