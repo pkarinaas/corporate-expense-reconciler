@@ -163,6 +163,11 @@ describe('ExportPage', () => {
     await setupPage();
     const element = fixture.nativeElement as HTMLElement;
     const fromInput = element.querySelector('#export-from-date') as HTMLInputElement;
+    const toInput = element.querySelector('#export-to-date') as HTMLInputElement;
+
+    toInput.value = '2026-12-01';
+    toInput.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
 
     loadPeriodDataSpy.mockClear();
 
