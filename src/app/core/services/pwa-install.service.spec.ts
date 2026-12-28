@@ -1,4 +1,6 @@
+import { ApplicationInitStatus } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { appConfig } from '../../app.config';
 import {
   BeforeInstallPromptEvent,
   PWA_IOS_INSTALL_DISMISSED_KEY,
@@ -237,5 +239,21 @@ describe('PwaInstallService', () => {
       'change',
       expect.any(Function),
     );
+  });
+
+  it('initializes eagerly via appConfig provideAppInitializer before any component injects it', async () => {
+    TestBed.configureTestingModule({
+      providers: appConfig.providers,
+    });
+
+    await TestBed.inject(ApplicationInitStatus).donePromise;
+
+    const { event, preventDefaultSpy } = createBeforeInstallPromptEvent('dismissed');
+    window.dispatchEvent(event);
+
+    const service = TestBed.inject(PwaInstallService);
+    expect(preventDefaultSpy).toHaveBeenCalledTimes(1);
+    expect(service.canPromptNative()).toBe(true);
+    expect(service.canInstall()).toBe(true);
   });
 });
