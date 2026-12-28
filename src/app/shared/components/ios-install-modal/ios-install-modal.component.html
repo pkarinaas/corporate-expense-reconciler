@@ -1,0 +1,33 @@
+<div class="modal-overlay">
+  <button
+    type="button"
+    class="modal-backdrop-btn"
+    aria-label="Cerrar instrucciones de instalación"
+    (click)="onClose()"
+  ></button>
+
+  <section
+    class="modal-dialog"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="ios-install-title"
+  >
+    <header class="modal-header">
+      <h2 id="ios-install-title" class="modal-title">Instalar en iPhone / iPad</h2>
+      <button type="button" class="close-btn" aria-label="Cerrar" (click)="onClose()">×</button>
+    </header>
+
+    <div class="modal-body">
+      <ol class="install-steps">
+        <li>Tocá el botón Compartir o el menú (⋯) en Safari.</li>
+        <li>Elegí «Agregar a Inicio».</li>
+        <li>Confirmá tocando «Agregar» para abrirla como aplicación.</li>
+      </ol>
+    </div>
+
+    <footer class="modal-footer">
+      <button type="button" class="btn-secondary" (click)="onDismiss()">Ya la instalé</button>
+      <button type="button" class="btn-primary" (click)="onClose()">Entendido</button>
+    </footer>
+  </section>
+</div>
