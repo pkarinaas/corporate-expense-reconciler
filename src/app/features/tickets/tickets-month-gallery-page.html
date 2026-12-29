@@ -49,20 +49,47 @@
                 <span class="placeholder-text">Cargando...</span>
               </div>
             } @else if (item.signedUrl; as url) {
-              <button
-                type="button"
-                class="ticket-media-btn"
-                [attr.aria-label]="'Ver ticket de ' + item.expense.merchant"
-                (click)="openTicketModal(item.expense.id)"
-              >
-                <img
-                  [src]="url"
-                  [alt]="'Comprobante de ' + item.expense.merchant"
-                  class="ticket-thumb"
-                  loading="lazy"
-                  (error)="onThumbnailError(item.expense.id)"
-                />
-              </button>
+              @if (item.isPdf) {
+                <button
+                  type="button"
+                  class="ticket-media-btn ticket-pdf-preview"
+                  [attr.aria-label]="'Ver PDF de ' + item.expense.merchant"
+                  (click)="openTicketModal(item.expense.id)"
+                >
+                  <svg
+                    width="44"
+                    height="44"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                    <polyline points="14 2 14 8 20 8" />
+                    <line x1="8" y1="13" x2="16" y2="13" />
+                    <line x1="8" y1="17" x2="13" y2="17" />
+                  </svg>
+                  <span class="ticket-pdf-badge">PDF</span>
+                </button>
+              } @else {
+                <button
+                  type="button"
+                  class="ticket-media-btn"
+                  [attr.aria-label]="'Ver ticket de ' + item.expense.merchant"
+                  (click)="openTicketModal(item.expense.id)"
+                >
+                  <img
+                    [src]="url"
+                    [alt]="'Comprobante de ' + item.expense.merchant"
+                    class="ticket-thumb"
+                    loading="lazy"
+                    (error)="onThumbnailError(item.expense.id)"
+                  />
+                </button>
+              }
             } @else {
               <div class="media-placeholder">
                 <span class="placeholder-error">No se pudo cargar</span>
@@ -127,6 +154,7 @@
       [subtitle]="selectedModalSubtitle()"
       [amount]="active.formattedAmount"
       [imageUrl]="active.signedUrl"
+      [storagePath]="active.storagePath"
       [loading]="active.isRetrying"
       [error]="active.imageError"
       (retry)="retryTicketImage(active.expense.id)"

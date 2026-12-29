@@ -8,13 +8,19 @@
 
   <section
     class="modal-dialog"
+    [class.modal-dialog-pdf]="isPdf() && !isMobileViewport()"
     role="dialog"
     aria-modal="true"
     aria-labelledby="receipt-viewer-title"
   >
     <header class="modal-header">
       <div class="header-meta">
-        <h2 id="receipt-viewer-title" class="modal-title">{{ title() }}</h2>
+        <div class="title-row">
+          <h2 id="receipt-viewer-title" class="modal-title">{{ title() }}</h2>
+          @if (isPdf()) {
+            <span class="pdf-badge">PDF</span>
+          }
+        </div>
         @if (subtitle() || amount()) {
           <div class="header-details">
             @if (subtitle(); as subtitleText) {
@@ -27,10 +33,30 @@
         }
       </div>
 
-      <button type="button" class="close-btn" aria-label="Cerrar" (click)="onClose()">×</button>
+      <div class="header-actions">
+        @if (hasValidPdfUrl() && !isMobileViewport()) {
+          <a
+            class="btn-secondary header-action-btn"
+            [href]="imageUrl()"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Abrir en pestaña nueva
+          </a>
+          <button
+            type="button"
+            class="btn-primary header-action-btn"
+            [disabled]="isDownloading()"
+            (click)="onDownloadPdf()"
+          >
+            {{ isDownloading() ? 'Descargando...' : 'Descargar PDF' }}
+          </button>
+        }
+        <button type="button" class="close-btn" aria-label="Cerrar" (click)="onClose()">×</button>
+      </div>
     </header>
 
-    <div class="modal-body">
+    <div class="modal-body" [class.modal-body-pdf]="hasValidPdfUrl() && !isMobileViewport()">
       @if (loading()) {
         <div class="loading-state" role="status" aria-live="polite">
           <span class="spinner" aria-hidden="true"></span>
@@ -41,6 +67,66 @@
           <p class="error-text">{{ errorMessage }}</p>
           <button type="button" class="btn-primary" (click)="onRetry()">Reintentar</button>
         </div>
+      } @else if (isPdf()) {
+        @if (safePdfUrl(); as pdfResourceUrl) {
+          @if (isMobileViewport()) {
+            <div class="pdf-mobile-card">
+              <svg
+                class="pdf-mobile-icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                <polyline points="14 2 14 8 20 8" />
+                <line x1="8" y1="13" x2="16" y2="13" />
+                <line x1="8" y1="17" x2="13" y2="17" />
+              </svg>
+              <strong class="pdf-mobile-label">Comprobante en PDF</strong>
+              @if (subtitle() || amount()) {
+                <p class="pdf-mobile-meta">
+                  @if (subtitle(); as subtitleText) {
+                    <span>{{ subtitleText }}</span>
+                  }
+                  @if (amount(); as amountText) {
+                    <span class="header-amount"> {{ amountText }}</span>
+                  }
+                </p>
+              }
+              <div class="pdf-mobile-actions">
+                <a
+                  class="btn-primary pdf-mobile-btn"
+                  [href]="imageUrl()"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Abrir PDF
+                </a>
+                <button
+                  type="button"
+                  class="btn-secondary pdf-mobile-btn"
+                  [disabled]="isDownloading()"
+                  (click)="onDownloadPdf()"
+                >
+                  {{ isDownloading() ? 'Descargando...' : 'Descargar PDF' }}
+                </button>
+              </div>
+              @if (downloadError(); as dlError) {
+                <p class="download-error" role="alert">{{ dlError }}</p>
+              }
+            </div>
+          } @else {
+            <iframe
+              class="pdf-frame"
+              [src]="pdfResourceUrl"
+              [title]="'Comprobante PDF de ' + title()"
+            ></iframe>
+          }
+        }
       } @else if (imageUrl(); as url) {
         <img
           [src]="url"
@@ -51,8 +137,12 @@
       }
     </div>
 
+    @if (downloadError() && !isMobileViewport()) {
+      <div class="download-error-bar" role="alert">{{ downloadError() }}</div>
+    }
+
     <footer class="modal-footer">
-      @if (!loading() && !activeError() && imageUrl(); as openUrl) {
+      @if (!isPdf() && !loading() && !activeError() && imageUrl(); as openUrl) {
         <a
           class="btn-link"
           [href]="openUrl"

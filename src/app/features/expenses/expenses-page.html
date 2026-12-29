@@ -199,7 +199,7 @@
                   class="action-btn action-btn-ticket"
                   (click)="openReceiptPreview(item.expense)"
                 >
-                  Ver ticket
+                  {{ item.isPdfReceipt ? 'Ver PDF' : 'Ver ticket' }}
                 </button>
               }
               <button type="button" class="action-btn" (click)="openEditModal(item.expense)">
@@ -225,6 +225,7 @@
       [subtitle]="previewSubtitle()"
       [amount]="previewAmount()"
       [imageUrl]="previewUrl()"
+      [storagePath]="targetPreview.receipt_storage_path"
       [loading]="isLoadingPreview()"
       [error]="previewError()"
       (retry)="retryReceiptPreview()"

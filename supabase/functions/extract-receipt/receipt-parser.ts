@@ -1,8 +1,8 @@
-export type SupportedImageMimeType = 'image/jpeg' | 'image/png';
+export type SupportedReceiptMimeType = 'image/jpeg' | 'image/png' | 'application/pdf';
 
 export interface ExtractReceiptInput {
   readonly imageBase64: string;
-  readonly mimeType: SupportedImageMimeType;
+  readonly mimeType: SupportedReceiptMimeType;
 }
 
 export interface ExtractedReceipt {
@@ -21,7 +21,11 @@ export type ValidationResult<T> =
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 export const DEFAULT_CURRENCY = 'ARS';
 
-const SUPPORTED_MIME_TYPES = new Set<SupportedImageMimeType>(['image/jpeg', 'image/png']);
+const SUPPORTED_MIME_TYPES = new Set<SupportedReceiptMimeType>([
+  'image/jpeg',
+  'image/png',
+  'application/pdf',
+]);
 const DATA_URL_PREFIX_PATTERN = /^data:([^;,]+);base64,(.+)$/is;
 const BASE64_PATTERN = /^[A-Za-z0-9+/]+={0,2}$/;
 
@@ -29,8 +33,8 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function isSupportedMimeType(value: string): value is SupportedImageMimeType {
-  return SUPPORTED_MIME_TYPES.has(value as SupportedImageMimeType);
+function isSupportedMimeType(value: string): value is SupportedReceiptMimeType {
+  return SUPPORTED_MIME_TYPES.has(value as SupportedReceiptMimeType);
 }
 
 /**
@@ -70,12 +74,13 @@ export function validateAndNormalizeInput(payload: unknown): ValidationResult<Ex
   if (explicitMime !== undefined && explicitMime !== '' && !isSupportedMimeType(explicitMime)) {
     return {
       ok: false,
-      error: 'Unsupported image MIME type. Only image/jpeg and image/png are allowed.',
+      error:
+        'Unsupported receipt MIME type. Only image/jpeg, image/png, and application/pdf are allowed.',
     };
   }
 
   const trimmedImage = rawImage.trim();
-  let detectedMime: SupportedImageMimeType | undefined;
+  let detectedMime: SupportedReceiptMimeType | undefined;
   let base64Body = trimmedImage;
 
   if (trimmedImage.toLowerCase().startsWith('data:')) {
@@ -88,7 +93,8 @@ export function validateAndNormalizeInput(payload: unknown): ValidationResult<Ex
     if (!isSupportedMimeType(dataUrlMime)) {
       return {
         ok: false,
-        error: 'Unsupported image MIME type. Only image/jpeg and image/png are allowed.',
+        error:
+          'Unsupported receipt MIME type. Only image/jpeg, image/png, and application/pdf are allowed.',
       };
     }
 
@@ -108,7 +114,7 @@ export function validateAndNormalizeInput(payload: unknown): ValidationResult<Ex
     };
   }
 
-  const resolvedMime: SupportedImageMimeType =
+  const resolvedMime: SupportedReceiptMimeType =
     (explicitMime && isSupportedMimeType(explicitMime) ? explicitMime : undefined) ??
     detectedMime ??
     'image/jpeg';

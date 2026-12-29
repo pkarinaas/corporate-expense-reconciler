@@ -187,7 +187,14 @@ export class ExportPage implements OnInit {
         pettyCashAdjustments: this.pettyCashAdjustments(),
       });
       this.exportSuccessMessage.set(`Archivo generado: ${result.fileName}`);
-      this.exportNoticeMessage.set(this.buildDownloadNotice(result.embeddedCount, result.missingCount, result.failedCount));
+      this.exportNoticeMessage.set(
+        this.buildDownloadNotice(
+          result.embeddedCount,
+          result.pdfCount,
+          result.missingCount,
+          result.failedCount,
+        ),
+      );
     } catch (error: unknown) {
       this.exportError.set(
         error instanceof Error
@@ -208,10 +215,11 @@ export class ExportPage implements OnInit {
 
   private buildDownloadNotice(
     embeddedCount: number,
+    pdfCount: number,
     missingCount: number,
     failedCount: number,
   ): string | null {
-    if (missingCount === 0 && failedCount === 0) {
+    if (pdfCount === 0 && missingCount === 0 && failedCount === 0) {
       return null;
     }
 
@@ -221,6 +229,14 @@ export class ExportPage implements OnInit {
         ? 'Excel descargado con 1 comprobante.'
         : `Excel descargado con ${embeddedCount} comprobantes.`,
     );
+
+    if (pdfCount > 0) {
+      parts.push(
+        pdfCount === 1
+          ? '1 comprobante PDF se descargó por separado.'
+          : `${pdfCount} comprobantes PDF se descargaron por separado.`,
+      );
+    }
 
     if (missingCount > 0) {
       parts.push(

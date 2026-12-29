@@ -16,9 +16,22 @@ import {
 import { PaymentMethod } from '../../core/models/expense.model';
 import { ExpenseService } from '../../core/services/expense.service';
 import {
+  formatReceiptFileSize,
+  MAX_RECEIPT_FILE_BYTES,
+  PDF_MIME_TYPE,
+  readBlobAsRawBase64,
+  validateReceiptFile,
+} from '../../core/utils/receipt-file';
+import {
   CompressedReceiptImage,
   ImageCompressionService,
 } from './services/image-compression.service';
+
+interface AttachedPdfReceipt {
+  readonly file: Blob;
+  readonly name: string;
+  readonly sizeBytes: number;
+}
 
 function getTodayLocalIsoDate(): string {
   const now = new Date();
@@ -29,8 +42,8 @@ function getTodayLocalIsoDate(): string {
 }
 
 /**
- * Mobile-first receipt capture page with client-side JPEG compression,
- * Gemini AI pre-fill via Edge Function, manual fallback, and Supabase persistence.
+ * Mobile-first receipt capture page supporting camera photos, gallery images,
+ * and original PDF invoices with AI extraction and manual fallback.
  */
 @Component({
   selector: 'app-capture-page',
@@ -63,6 +76,7 @@ export class CapturePage {
 
   protected readonly previewUrl = signal<string | null>(null);
   protected readonly compressedImage = signal<CompressedReceiptImage | null>(null);
+  protected readonly attachedPdf = signal<AttachedPdfReceipt | null>(null);
   protected readonly isCompressing = signal(false);
   protected readonly isAnalyzing = signal(false);
   protected readonly isSaving = signal(false);
@@ -80,8 +94,15 @@ export class CapturePage {
     if (!compressed) {
       return null;
     }
-    const sizeKb = Math.max(1, Math.round(compressed.sizeBytes / 1024));
-    return `JPEG · ${sizeKb} KB`;
+    return `JPEG · ${formatReceiptFileSize(compressed.sizeBytes)}`;
+  });
+
+  protected readonly attachedPdfSizeLabel = computed(() => {
+    const pdf = this.attachedPdf();
+    if (!pdf) {
+      return null;
+    }
+    return `PDF · ${formatReceiptFileSize(pdf.sizeBytes)}`;
   });
 
   protected readonly selectedPaymentMethod = computed<PaymentMethod>(() => {
@@ -152,12 +173,123 @@ export class CapturePage {
       return;
     }
 
-    const sequence = ++this.captureSequence;
     this.clearFeedback();
-    this.compressedImage.set(null);
-    this.setPreviewUrl(URL.createObjectURL(file));
 
+    const validation = validateReceiptFile(file, MAX_RECEIPT_FILE_BYTES);
+    if (!validation.ok) {
+      this.errorMessage.set(validation.error);
+      return;
+    }
+
+    const sequence = ++this.captureSequence;
+    this.compressedImage.set(null);
+    this.attachedPdf.set(null);
+
+    if (validation.kind === 'pdf') {
+      await this.handlePdfFileSelected(file, sequence);
+      return;
+    }
+
+    await this.handleImageFileSelected(file, sequence);
+  }
+
+  protected onRemoveAttachment(): void {
+    this.captureSequence++;
+    this.isCompressing.set(false);
+    this.isAnalyzing.set(false);
+    this.compressedImage.set(null);
+    this.attachedPdf.set(null);
+    this.setPreviewUrl(null);
+    this.warningMessage.set(null);
+  }
+
+  protected async onSubmit(): Promise<void> {
+    this.successMessage.set(null);
+    this.errorMessage.set(null);
+    this.expenseForm.markAllAsTouched();
+
+    if (this.expenseForm.invalid || this.isBusy()) {
+      return;
+    }
+
+    const raw = this.expenseForm.getRawValue();
+    const parsedAmount = raw.total_amount === null ? NaN : Number(raw.total_amount);
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+      return;
+    }
+
+    this.isSaving.set(true);
+
+    try {
+      const attachmentBlob = this.compressedImage()?.blob ?? this.attachedPdf()?.file;
+
+      await this.expenseService.createExpense(
+        {
+          payment_method: raw.payment_method,
+          merchant: raw.merchant,
+          concept: raw.concept,
+          purchase_date: raw.purchase_date,
+          total_amount: parsedAmount,
+          currency: 'ARS',
+          receipt_number: raw.receipt_number.trim() || null,
+        },
+        attachmentBlob,
+      );
+
+      this.resetAfterSave();
+      this.successMessage.set('Gasto guardado correctamente.');
+    } catch (error: unknown) {
+      this.errorMessage.set(
+        error instanceof Error
+          ? error.message
+          : 'No se pudo guardar el gasto. Intentá nuevamente.',
+      );
+    } finally {
+      this.isSaving.set(false);
+    }
+  }
+
+  private async handlePdfFileSelected(file: File, sequence: number): Promise<void> {
+    const normalizedPdfBlob =
+      file.type.trim().toLowerCase() === PDF_MIME_TYPE
+        ? file
+        : new Blob([file], { type: PDF_MIME_TYPE });
+
+    this.setPreviewUrl(null);
+    this.attachedPdf.set({
+      file: normalizedPdfBlob,
+      name: file.name || 'comprobante.pdf',
+      sizeBytes: file.size,
+    });
+
+    this.isAnalyzing.set(true);
+    try {
+      const base64 = await readBlobAsRawBase64(normalizedPdfBlob);
+      const extracted = await this.expenseService.extractReceipt(base64, PDF_MIME_TYPE);
+
+      if (sequence !== this.captureSequence) {
+        return;
+      }
+
+      this.applyExtractedFields(extracted, true);
+    } catch {
+      if (sequence !== this.captureSequence) {
+        return;
+      }
+      this.warningMessage.set(
+        'No se pudo leer automáticamente el PDF. Podés completar los datos manualmente y guardar el comprobante.',
+      );
+    } finally {
+      if (sequence === this.captureSequence) {
+        this.isAnalyzing.set(false);
+      }
+    }
+  }
+
+  private async handleImageFileSelected(file: File, sequence: number): Promise<void> {
+    this.setPreviewUrl(URL.createObjectURL(file));
     this.isCompressing.set(true);
+
     let compressed: CompressedReceiptImage;
     try {
       compressed = await this.imageCompressionService.compressImage(file);
@@ -168,9 +300,7 @@ export class CapturePage {
       this.isCompressing.set(false);
       this.setPreviewUrl(null);
       this.errorMessage.set(
-        error instanceof Error
-          ? error.message
-          : 'No se pudo procesar la imagen seleccionada.',
+        error instanceof Error ? error.message : 'No se pudo procesar la imagen seleccionada.',
       );
       return;
     }
@@ -194,25 +324,7 @@ export class CapturePage {
         return;
       }
 
-      this.expenseForm.patchValue({
-        merchant: extracted.merchant ?? '',
-        concept: extracted.suggested_concept ?? '',
-        purchase_date: extracted.purchase_date ?? getTodayLocalIsoDate(),
-        receipt_number: extracted.receipt_number ?? '',
-        total_amount: extracted.total_amount,
-      });
-
-      const hasMissingCoreFields =
-        !extracted.merchant ||
-        !extracted.suggested_concept ||
-        !extracted.purchase_date ||
-        extracted.total_amount === null;
-
-      if (hasMissingCoreFields) {
-        this.warningMessage.set(
-          'Algunos datos del comprobante no pudieron leerse con claridad. Revisá y completá los campos manualmente.',
-        );
-      }
+      this.applyExtractedFields(extracted, false);
     } catch {
       if (sequence !== this.captureSequence) {
         return;
@@ -227,62 +339,43 @@ export class CapturePage {
     }
   }
 
-  protected onRemovePhoto(): void {
-    this.captureSequence++;
-    this.isCompressing.set(false);
-    this.isAnalyzing.set(false);
-    this.compressedImage.set(null);
-    this.setPreviewUrl(null);
-    this.warningMessage.set(null);
-  }
+  private applyExtractedFields(
+    extracted: {
+      readonly merchant: string | null;
+      readonly suggested_concept: string | null;
+      readonly purchase_date: string | null;
+      readonly receipt_number: string | null;
+      readonly total_amount: number | null;
+    },
+    isPdf: boolean,
+  ): void {
+    this.expenseForm.patchValue({
+      merchant: extracted.merchant ?? '',
+      concept: extracted.suggested_concept ?? '',
+      purchase_date: extracted.purchase_date ?? getTodayLocalIsoDate(),
+      receipt_number: extracted.receipt_number ?? '',
+      total_amount: extracted.total_amount,
+    });
 
-  protected async onSubmit(): Promise<void> {
-    this.successMessage.set(null);
-    this.errorMessage.set(null);
-    this.expenseForm.markAllAsTouched();
+    const hasMissingCoreFields =
+      !extracted.merchant ||
+      !extracted.suggested_concept ||
+      !extracted.purchase_date ||
+      extracted.total_amount === null;
 
-    if (this.expenseForm.invalid || this.isBusy()) {
-      return;
-    }
-
-    const raw = this.expenseForm.getRawValue();
-    const parsedAmount = raw.total_amount === null ? NaN : Number(raw.total_amount);
-    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
-      return;
-    }
-
-    this.isSaving.set(true);
-
-    try {
-      await this.expenseService.createExpense(
-        {
-          payment_method: raw.payment_method,
-          merchant: raw.merchant,
-          concept: raw.concept,
-          purchase_date: raw.purchase_date,
-          total_amount: parsedAmount,
-          currency: 'ARS',
-          receipt_number: raw.receipt_number.trim() || null,
-        },
-        this.compressedImage()?.blob,
+    if (hasMissingCoreFields) {
+      this.warningMessage.set(
+        isPdf
+          ? 'Algunos datos del PDF no pudieron leerse con claridad. Revisá y completá los campos manualmente.'
+          : 'Algunos datos del comprobante no pudieron leerse con claridad. Revisá y completá los campos manualmente.',
       );
-
-      this.resetAfterSave();
-      this.successMessage.set('Gasto guardado correctamente.');
-    } catch (error: unknown) {
-      this.errorMessage.set(
-        error instanceof Error
-          ? error.message
-          : 'No se pudo guardar el gasto. Intentá nuevamente.',
-      );
-    } finally {
-      this.isSaving.set(false);
     }
   }
 
   private resetAfterSave(): void {
     this.captureSequence++;
     this.compressedImage.set(null);
+    this.attachedPdf.set(null);
     this.setPreviewUrl(null);
     this.warningMessage.set(null);
     this.errorMessage.set(null);

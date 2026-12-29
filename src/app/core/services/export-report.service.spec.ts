@@ -125,8 +125,86 @@ describe('ExportReportService', () => {
     expect(result).toEqual({
       fileName: 'rendicion_gastos_2026-10-01_a_2026-10-31.xlsx',
       embeddedCount: 1,
+      pdfCount: 0,
       missingCount: 1,
       failedCount: 1,
+      pdfAttachments: [],
     });
+  });
+
+  it('preserves PDF receipts as application/pdf attachments without treating them as images', async () => {
+    const createBitmapSpy = vi.fn();
+    vi.stubGlobal('createImageBitmap', createBitmapSpy);
+
+    const samplePdfBytes = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31]).buffer;
+    const signedUrlSpy = vi.fn((path: string) =>
+      Promise.resolve(`https://storage.local/${path}?token=abc`),
+    );
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(() =>
+      Promise.resolve(
+        new Response(samplePdfBytes.slice(0), {
+          status: 200,
+          headers: { 'Content-Type': 'application/pdf' },
+        }),
+      ),
+    );
+
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+    const clickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => undefined);
+
+    TestBed.configureTestingModule({
+      providers: [
+        ExportReportService,
+        {
+          provide: ExpenseService,
+          useValue: {
+            getExpensesByDateRange: vi.fn().mockResolvedValue([]),
+            getReceiptSignedUrl: signedUrlSpy,
+          },
+        },
+        {
+          provide: PettyCashService,
+          useValue: {
+            getAdjustmentsByDateRange: vi.fn().mockResolvedValue([]),
+          },
+        },
+      ],
+    });
+
+    const service = TestBed.inject(ExportReportService);
+    const result = await service.downloadExcelReport({
+      fromDate: '2026-10-01',
+      toDate: '2026-10-31',
+      expenses: [
+        makeExpense({
+          id: 'pdf-tc',
+          merchant: 'Edesur S.A.',
+          payment_method: 'credit_card',
+          receipt_storage_path: 'user-1/2026/10/pdf-tc.pdf',
+        }),
+        makeExpense({
+          id: 'pdf-cash',
+          merchant: 'Ferreteria Norte',
+          payment_method: 'cash',
+          receipt_storage_path: 'user-1/2026/10/pdf-cash.PDF',
+        }),
+      ],
+      pettyCashAdjustments: [],
+    });
+
+    expect(createBitmapSpy).not.toHaveBeenCalled();
+    expect(result.embeddedCount).toBe(0);
+    expect(result.pdfCount).toBe(2);
+    expect(result.failedCount).toBe(0);
+    expect(result.pdfAttachments[0]?.fileName).toMatch(/^01_efectivo_2026-10-15_.*\.pdf$/);
+    expect(result.pdfAttachments[0]?.mimeType).toBe('application/pdf');
+    expect(result.pdfAttachments[0]?.blob.type).toBe('application/pdf');
+    expect(result.pdfAttachments[1]?.fileName).toMatch(/^02_tarjeta_2026-10-15_.*\.pdf$/);
+    // 1 Excel download + 2 PDF downloads
+    expect(clickSpy).toHaveBeenCalledTimes(3);
   });
 });

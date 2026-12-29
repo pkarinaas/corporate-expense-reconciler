@@ -49,12 +49,21 @@ describe('ExpenseService', () => {
       .mockResolvedValue(overrides?.deleteResult ?? { error: null });
     const deleteSpy = vi.fn().mockReturnValue({ eq: eqDeleteSpy });
 
+    const singleInsertSpy = vi.fn().mockResolvedValue({
+      data: { ...sampleExpense, receipt_storage_path: 'user-1/2026/12/exp-pdf.pdf' },
+      error: null,
+    });
+    const selectInsertSpy = vi.fn().mockReturnValue({ single: singleInsertSpy });
+    const insertSpy = vi.fn().mockReturnValue({ select: selectInsertSpy });
+
     const fromSpy = vi.fn().mockReturnValue({
       select: selectListSpy,
+      insert: insertSpy,
       update: updateSpy,
       delete: deleteSpy,
     });
 
+    const uploadStorageSpy = vi.fn().mockResolvedValue({ data: { path: 'ok' }, error: null });
     const removeStorageSpy = vi.fn(
       overrides?.storageRemoveImpl ??
         (() => Promise.resolve({ data: [], error: null })),
@@ -66,6 +75,7 @@ describe('ExpenseService', () => {
       },
     );
     const storageFromSpy = vi.fn().mockReturnValue({
+      upload: uploadStorageSpy,
       remove: removeStorageSpy,
       createSignedUrl: createSignedUrlSpy,
     });
@@ -81,7 +91,7 @@ describe('ExpenseService', () => {
     };
 
     const authMock: Pick<AuthService, 'currentUser'> = {
-      currentUser: signal(null),
+      currentUser: signal({ id: 'user-1' } as never),
     };
 
     TestBed.configureTestingModule({
@@ -105,6 +115,7 @@ describe('ExpenseService', () => {
         deleteSpy,
         eqDeleteSpy,
         storageFromSpy,
+        uploadStorageSpy,
         removeStorageSpy,
         createSignedUrlSpy,
       },
@@ -205,5 +216,38 @@ describe('ExpenseService', () => {
     await expect(
       service.getReceiptSignedUrl('user-1/2024/02/missing.jpg'),
     ).rejects.toThrow('No se pudo obtener la imagen del comprobante.');
+  });
+
+  it('uploads PDF receipt preserving .pdf extension and application/pdf contentType', async () => {
+    const { service, spies } = createServiceWithMocks();
+    const pdfBlob = new Blob(['%PDF-1.7'], { type: 'application/pdf' });
+
+    await service.createExpense(
+      {
+        merchant: 'Edesur',
+        concept: 'Electricidad',
+        purchase_date: '2026-12-10',
+        receipt_number: '0002-00010000',
+        total_amount: 25000,
+        payment_method: 'credit_card',
+      },
+      pdfBlob,
+    );
+
+    expect(spies.storageFromSpy).toHaveBeenCalledWith('receipts');
+    const [uploadedPath, uploadedBlob, uploadOptions] = spies.uploadStorageSpy.mock.calls[0] as [
+      string,
+      Blob,
+      { contentType: string; upsert: boolean },
+    ];
+    expect(uploadedPath).toMatch(/^user-1\/2026\/12\/.+\.pdf$/);
+    expect(uploadedBlob).toBe(pdfBlob);
+    expect(uploadOptions).toEqual({ contentType: 'application/pdf', upsert: false });
+
+    await service.deleteExpense({
+      ...sampleExpense,
+      receipt_storage_path: uploadedPath,
+    });
+    expect(spies.removeStorageSpy).toHaveBeenCalledWith([uploadedPath]);
   });
 });
