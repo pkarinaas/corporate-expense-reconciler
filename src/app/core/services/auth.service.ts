@@ -76,14 +76,14 @@ export class AuthService {
   }
 
   /**
-   * Signs out the active user and clears local session state.
+   * Signs out the active user on the current device only (preserving other device sessions).
    */
   async signOut(): Promise<void> {
     this.isLoadingSignal.set(true);
 
     try {
       if (this.supabaseService.isConfigured) {
-        await this.supabaseService.client.auth.signOut();
+        await this.supabaseService.client.auth.signOut({ scope: 'local' });
       }
       this.currentUserSignal.set(null);
     } finally {

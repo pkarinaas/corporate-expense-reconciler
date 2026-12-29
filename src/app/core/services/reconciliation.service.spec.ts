@@ -41,9 +41,11 @@ describe('ReconciliationService', () => {
       .fn()
       .mockResolvedValue(overrides?.lineUpdateResult ?? { data: { id: 'line-1' }, error: null });
     const selectLineUpdateSpy = vi.fn().mockReturnValue({ single: singleLineUpdateSpy });
-    const eqLineUpdateSpy = vi
-      .fn()
-      .mockReturnValue({ select: selectLineUpdateSpy });
+    const eqStatementLineUpdateSpy = vi.fn().mockReturnValue({ select: selectLineUpdateSpy });
+    const eqLineUpdateSpy = vi.fn().mockReturnValue({
+      select: selectLineUpdateSpy,
+      eq: eqStatementLineUpdateSpy,
+    });
     const lineUpdateSpy = vi.fn().mockReturnValue({ eq: eqLineUpdateSpy });
 
     const singleExpenseUpdateSpy = vi
@@ -103,6 +105,7 @@ describe('ReconciliationService', () => {
         lteSpy,
         lineUpdateSpy,
         eqLineUpdateSpy,
+        eqStatementLineUpdateSpy,
         expenseUpdateSpy,
         eqExpenseUpdateSpy,
         createExpenseSpy,
@@ -192,5 +195,36 @@ describe('ReconciliationService', () => {
 
     expect(failing.spies.createExpenseSpy).toHaveBeenCalledTimes(1);
     expect(failing.spies.deleteExpenseEqSpy).toHaveBeenCalledWith('id', 'exp-1');
+  });
+
+  it('bulk unlinks statement lines scoped by statement_id and reports partial failures', async () => {
+    const { service, spies } = createServiceWithMocks();
+
+    const result = await service.unlinkStatementLines('stmt-1', [
+      { statementLineId: 'line-1', expenseId: 'exp-1' },
+      { statementLineId: 'line-2', expenseId: 'exp-2' },
+      { statementLineId: 'line-1', expenseId: 'exp-1' },
+    ]);
+
+    expect(spies.eqLineUpdateSpy).toHaveBeenCalledTimes(2);
+    expect(spies.eqStatementLineUpdateSpy).toHaveBeenNthCalledWith(1, 'statement_id', 'stmt-1');
+    expect(spies.eqStatementLineUpdateSpy).toHaveBeenNthCalledWith(2, 'statement_id', 'stmt-1');
+    expect(result.unlinkedPairs).toEqual([
+      { statementLineId: 'line-1', expenseId: 'exp-1' },
+      { statementLineId: 'line-2', expenseId: 'exp-2' },
+    ]);
+    expect(result.failedPairs).toEqual([]);
+
+    TestBed.resetTestingModule();
+
+    const failing = createServiceWithMocks({
+      expenseUpdateResult: { data: null, error: { message: 'expense update failed' } },
+    });
+    const partial = await failing.service.unlinkStatementLines('stmt-1', [
+      { statementLineId: 'line-1', expenseId: 'exp-1' },
+    ]);
+
+    expect(partial.unlinkedPairs).toEqual([]);
+    expect(partial.failedPairs).toEqual([{ statementLineId: 'line-1', expenseId: 'exp-1' }]);
   });
 });
