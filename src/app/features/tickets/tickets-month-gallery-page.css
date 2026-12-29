@@ -1,10 +1,21 @@
-.gallery-page,
-.gallery-header,
-.ticket-card,
-.ticket-footer,
-.empty-state {
+.col {
   display: flex;
   flex-direction: column;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.fill {
+  width: 100%;
+  height: 100%;
+}
+
+p {
+  margin: 0;
+  color: #64748b;
 }
 
 .gallery-page {
@@ -40,36 +51,26 @@
 }
 
 .page-subtitle {
-  margin: 0;
-  color: #64748b;
   font-size: 0.9rem;
   font-variant-numeric: tabular-nums;
 }
 
-.empty-text {
-  margin: 0;
-  color: #64748b;
-}
-
 .gallery-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--g, 2), minmax(0, 1fr));
   gap: 12px;
 }
 
 @media (min-width: 640px) {
   .gallery-page {
     padding: 1.5rem;
-  }
-
-  .gallery-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    --g: 3;
   }
 }
 
 @media (min-width: 960px) {
-  .gallery-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+  .gallery-page {
+    --g: 4;
   }
 }
 
@@ -87,10 +88,6 @@
   opacity: 0.55;
 }
 
-.ticket-card {
-  height: 100%;
-}
-
 .ticket-media {
   position: relative;
   aspect-ratio: 3 / 4;
@@ -100,49 +97,68 @@
 
 .ticket-media-btn {
   display: block;
-  width: 100%;
-  height: 100%;
   padding: 0;
   border: 0;
-  background: transparent;
+  background: none;
   cursor: pointer;
 }
 
 .ticket-thumb {
   display: block;
-  width: 100%;
-  height: 100%;
   object-fit: cover;
 }
 
-.media-placeholder,
-.ticket-pdf-preview {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-}
-
 .media-placeholder {
-  width: 100%;
-  height: 100%;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.5rem;
   padding: 0.75rem;
   text-align: center;
 }
 
 .ticket-pdf-preview {
-  color: #64748b;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 12px;
+  overflow: hidden;
+  background: linear-gradient(#eef2f6, #e2e8f0);
 }
 
-.ticket-pdf-badge {
-  padding: 0.14rem 0.55rem;
-  border: 1px solid #fecaca;
+.pdf-sheet {
+  width: 100%;
+  max-height: 100%;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  box-shadow: var(--s, 0 8px 20px #0f172a14);
+  transform: translateY(var(--y, 0));
+  overflow: hidden;
+  transition: 150ms;
+}
+
+.pdf-cta {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  translate: -50% var(--c, 4px);
+  padding: 0.2rem 0.65rem;
   border-radius: 999px;
-  background: #fef2f2;
-  color: #b91c1c;
+  background: #0f172ac7;
+  color: #fff;
   font-size: 0.72rem;
-  font-weight: 700;
+  font-weight: 600;
+  opacity: var(--o, 0);
+  pointer-events: none;
+  transition: 150ms;
+}
+
+.ticket-pdf-preview:is(:hover, :focus-visible) {
+  --y: -2px;
+  --s: 0 12px 24px #0f172a24;
+  --o: 1;
+  --c: 0;
 }
 
 .spinner {
@@ -195,8 +211,6 @@
 }
 
 .ticket-badges {
-  display: flex;
-  flex-wrap: wrap;
   gap: 6px;
   margin-top: 0.15rem;
 }
@@ -241,25 +255,32 @@
   margin-top: auto;
   padding: 12px 0.75rem 0.65rem;
   border-top: 1px solid #e2e8f0;
-  display: flex;
-  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
 }
 
-.btn-primary,
-.btn-outline,
-.btn-retry-thumb,
-.action-btn {
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0.5rem 1rem;
   border: 1px solid #cbd5e1;
   border-radius: 8px;
   background: #fff;
   color: #0f172a;
+  font-size: 0.88rem;
   font-weight: 600;
+  text-decoration: none;
   cursor: pointer;
 }
 
-.btn-retry-thumb,
+.btn-primary {
+  border: 0;
+  background: #1d4ed8;
+  color: #fff;
+}
+
 .action-btn {
   min-height: 36px;
   padding: 0.35rem 0.7rem;
@@ -268,11 +289,6 @@
 
 .action-btn:hover {
   background: #f8fafc;
-}
-
-.btn-retry-thumb {
-  color: #b91c1c;
-  border-color: #fecaca;
 }
 
 .action-btn-danger {
@@ -284,8 +300,7 @@
   background: #fef2f2;
 }
 
-.alert-error,
-.alert-success {
+.alert {
   padding: 0.8rem 1rem;
   border-radius: 10px;
   border: 1px solid #fecaca;
@@ -295,8 +310,6 @@
 }
 
 .alert-error {
-  display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
@@ -316,25 +329,6 @@
 }
 
 .empty-actions {
-  display: flex;
-  flex-wrap: wrap;
   justify-content: center;
   gap: 0.65rem;
-}
-
-.btn-primary,
-.btn-outline {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 40px;
-  padding: 0.5rem 1rem;
-  font-size: 0.88rem;
-  text-decoration: none;
-}
-
-.btn-primary {
-  border: 0;
-  background: #1d4ed8;
-  color: #fff;
 }

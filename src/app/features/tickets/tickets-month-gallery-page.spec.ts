@@ -323,13 +323,38 @@ describe('TicketsMonthGalleryPage', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(host.querySelector('.ticket-pdf-preview')).toBeTruthy();
-    expect(host.querySelector('.ticket-pdf-badge')?.textContent?.trim()).toBe('PDF');
+    const pdfPreviewBtn = host.querySelector('.ticket-pdf-preview') as HTMLButtonElement;
+    expect(pdfPreviewBtn).toBeTruthy();
+    expect(pdfPreviewBtn.getAttribute('aria-label')).toContain(
+      'Abrir comprobante PDF de Edesur S.A.',
+    );
+
+    const pdfSheet = pdfPreviewBtn.querySelector('svg.pdf-sheet');
+    expect(pdfSheet).toBeTruthy();
+    expect(pdfSheet?.getAttribute('aria-hidden')).toBe('true');
+    expect(pdfPreviewBtn.querySelector('.ticket-pdf-badge')?.textContent?.trim()).toBe('PDF');
+    expect(pdfPreviewBtn.querySelector('.pdf-cta')?.textContent?.trim()).toBe('Ver PDF');
     expect(host.querySelector('img.ticket-thumb')).toBeNull();
+
+    pdfPreviewBtn.click();
+    fixture.detectChanges();
+    expect(host.querySelector('app-receipt-viewer-modal')).toBeTruthy();
+
+    (host.querySelector('app-receipt-viewer-modal .close-btn') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(host.querySelector('app-receipt-viewer-modal')).toBeNull();
 
     (host.querySelector('.ticket-actions .action-btn') as HTMLButtonElement).click();
     fixture.detectChanges();
     expect(host.querySelector('app-receipt-viewer-modal')).toBeNull();
     expect(host.querySelector('app-expense-edit-modal')).toBeTruthy();
+
+    (host.querySelector('app-expense-edit-modal .btn-close') as HTMLButtonElement)?.click();
+    fixture.detectChanges();
+
+    (host.querySelector('.ticket-actions .action-btn-danger') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(host.querySelector('app-receipt-viewer-modal')).toBeNull();
+    expect(host.querySelector('app-expense-delete-modal')).toBeTruthy();
   });
 });
