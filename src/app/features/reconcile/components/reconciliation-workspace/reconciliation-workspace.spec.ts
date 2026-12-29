@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { CreateExpenseInput, Expense } from '../../../../core/models/expense.model';
 import { CreditCardStatement, StatementStatus } from '../../../../core/models/statement.model';
 import {
+  BulkUnlinkResult,
   MatchLinkPair,
   ReconciliationService,
 } from '../../../../core/services/reconciliation.service';
@@ -19,6 +20,9 @@ describe('ReconciliationWorkspace', () => {
   >;
   let unlinkSpy: ReturnType<
     typeof vi.fn<(statementLineId: string, expenseId: string) => Promise<void>>
+  >;
+  let bulkUnlinkSpy: ReturnType<
+    typeof vi.fn<(statementId: string, pairs: readonly MatchLinkPair[]) => Promise<BulkUnlinkResult>>
   >;
   let applyMatchesSpy: ReturnType<typeof vi.fn<(pairs: readonly MatchLinkPair[]) => Promise<void>>>;
   let createFromLineSpy: ReturnType<
@@ -127,6 +131,11 @@ describe('ReconciliationWorkspace', () => {
     getByIdsSpy = vi.fn<(ids: readonly string[]) => Promise<Expense[]>>().mockResolvedValue([]);
     linkSpy = vi.fn<(statementLineId: string, expenseId: string) => Promise<void>>().mockResolvedValue(undefined);
     unlinkSpy = vi.fn<(statementLineId: string, expenseId: string) => Promise<void>>().mockResolvedValue(undefined);
+    bulkUnlinkSpy = vi
+      .fn<(statementId: string, pairs: readonly MatchLinkPair[]) => Promise<BulkUnlinkResult>>()
+      .mockImplementation((_statementId, pairs) =>
+        Promise.resolve({ unlinkedPairs: pairs, failedPairs: [] }),
+      );
     applyMatchesSpy = vi.fn<(pairs: readonly MatchLinkPair[]) => Promise<void>>().mockResolvedValue(undefined);
     createFromLineSpy = vi
       .fn<(statementLineId: string, input: CreateExpenseInput) => Promise<Expense>>()
@@ -157,6 +166,7 @@ describe('ReconciliationWorkspace', () => {
       | 'getExpensesByIds'
       | 'linkLineToExpense'
       | 'unlinkLineFromExpense'
+      | 'unlinkStatementLines'
       | 'applyMatches'
       | 'createExpenseFromStatementLine'
       | 'updateStatementStatus'
@@ -165,6 +175,7 @@ describe('ReconciliationWorkspace', () => {
       getExpensesByIds: getByIdsSpy,
       linkLineToExpense: linkSpy,
       unlinkLineFromExpense: unlinkSpy,
+      unlinkStatementLines: bulkUnlinkSpy,
       applyMatches: applyMatchesSpy,
       createExpenseFromStatementLine: createFromLineSpy,
       updateStatementStatus: updateStatusSpy,
@@ -248,7 +259,7 @@ describe('ReconciliationWorkspace', () => {
     // Switch to Conciliados tab and unlink one pair
     clickButtonContaining('Conciliados (2)');
     fixture.detectChanges();
-    clickButtonContaining('Desvincular');
+    (element.querySelector('.matched-expense-box button') as HTMLButtonElement).click();
     await fixture.whenStable();
     fixture.detectChanges();
 
@@ -277,5 +288,88 @@ describe('ReconciliationWorkspace', () => {
 
     expect(linkSpy).toHaveBeenCalledTimes(1);
     expect(element.textContent).toContain('1/2 conciliados (50%)');
+  });
+
+  it('hides Desvincular todos when 0 matched and supports cancel, confirm, busy disable, and partial failure', async () => {
+    const matchedStatement: CreditCardStatement = {
+      ...sampleStatement,
+      lines: [
+        { ...sampleStatement.lines[0], matched_expense_id: 'exp-shell', match_confidence: 'matched' },
+        { ...sampleStatement.lines[1], matched_expense_id: 'exp-pending', match_confidence: 'matched' },
+        sampleStatement.lines[2],
+      ],
+    };
+
+    await setupComponent();
+    const emptyElement = fixture.nativeElement as HTMLElement;
+    clickButtonContaining('Conciliados (0)');
+    fixture.detectChanges();
+    expect(emptyElement.textContent).not.toContain('Desvincular todos');
+
+    TestBed.resetTestingModule();
+    await setupComponent(matchedStatement);
+    const element = fixture.nativeElement as HTMLElement;
+    clickButtonContaining('Conciliados (2)');
+    fixture.detectChanges();
+
+    expect(element.textContent).toContain('2 movimientos conciliados');
+    clickButtonContaining('Desvincular todos');
+    fixture.detectChanges();
+
+    expect(element.textContent).toContain('¿Desvincular todos los movimientos?');
+    expect(element.textContent).toContain('Se desvincularán 2 movimientos de este resumen.');
+
+    // Cancel closes modal without calling service
+    clickButtonContaining('Cancelar');
+    fixture.detectChanges();
+    expect(bulkUnlinkSpy).not.toHaveBeenCalled();
+    expect(element.querySelector('app-bulk-unlink-modal')).toBeNull();
+
+    // Confirm triggers scoped bulk unlink and disables buttons while pending
+    let resolveBulk!: (result: BulkUnlinkResult) => void;
+    bulkUnlinkSpy.mockReturnValueOnce(
+      new Promise<BulkUnlinkResult>((resolve) => {
+        resolveBulk = resolve;
+      }),
+    );
+
+    clickButtonContaining('Desvincular todos');
+    fixture.detectChanges();
+    const modalConfirmBtn = element.querySelector(
+      'app-bulk-unlink-modal .btn-danger',
+    ) as HTMLButtonElement;
+    modalConfirmBtn.click();
+    fixture.detectChanges();
+
+    const toolbarBtn = element.querySelector('.matched-toolbar button') as HTMLButtonElement;
+    const rowUnlinkBtn = element.querySelector('.matched-expense-box button') as HTMLButtonElement;
+    expect(toolbarBtn.disabled).toBe(true);
+    expect(rowUnlinkBtn.disabled).toBe(true);
+
+    resolveBulk({
+      unlinkedPairs: [{ statementLineId: 'line-shell', expenseId: 'exp-shell' }],
+      failedPairs: [{ statementLineId: 'line-cabify', expenseId: 'exp-pending' }],
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(bulkUnlinkSpy).toHaveBeenCalledWith('stmt-1', [
+      { statementLineId: 'line-shell', expenseId: 'exp-shell' },
+      { statementLineId: 'line-cabify', expenseId: 'exp-pending' },
+    ]);
+    expect(element.textContent).toContain('1/2 conciliados (50%)');
+    expect(element.textContent).toContain(
+      'Se desvinculó 1 movimiento, pero no se pudieron desvincular 1.',
+    );
+
+    // Unlink remaining item cleanly
+    clickButtonContaining('Desvincular todos');
+    fixture.detectChanges();
+    (element.querySelector('app-bulk-unlink-modal .btn-danger') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(element.textContent).toContain('0/2 conciliados (0%)');
+    expect(element.textContent).toContain('Se desvinculó 1 movimiento.');
   });
 });

@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
-import { Expense } from '../../../../core/models/expense.model';
+import { Expense } from '../../../core/models/expense.model';
 
 /**
  * Confirmation modal before deleting an expense record and its receipt photo.

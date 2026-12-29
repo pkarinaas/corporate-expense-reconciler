@@ -18,7 +18,7 @@ import {
   Expense,
   PaymentMethod,
   UpdateExpenseInput,
-} from '../../../../core/models/expense.model';
+} from '../../../core/models/expense.model';
 
 /**
  * Modal dialog with a typed reactive form to edit an existing expense.

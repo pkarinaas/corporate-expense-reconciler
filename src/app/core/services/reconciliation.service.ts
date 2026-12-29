@@ -11,6 +11,11 @@ export interface MatchLinkPair {
   readonly expenseId: string;
 }
 
+export interface BulkUnlinkResult {
+  readonly unlinkedPairs: readonly MatchLinkPair[];
+  readonly failedPairs: readonly MatchLinkPair[];
+}
+
 /**
  * Service handling Supabase queries and atomic-safe link/unlink mutations
  * between credit card statement lines and credit card expenses.
@@ -161,6 +166,72 @@ export class ReconciliationService {
       await this.rollbackStatementLineLink(statementLineId, expenseId, 'matched');
       throw new Error('No se pudo desvincular el consumo del gasto. Intentá nuevamente.');
     }
+  }
+
+  /**
+   * Unlinks multiple statement lines strictly scoped to the provided statement_id.
+   * Continues processing remaining pairs when an individual pair fails and reports both lists.
+   */
+  async unlinkStatementLines(
+    statementId: string,
+    pairs: readonly MatchLinkPair[],
+  ): Promise<BulkUnlinkResult> {
+    if (!this.supabaseService.isConfigured) {
+      throw new Error('La conexión con Supabase no está configurada en este entorno.');
+    }
+
+    const seenLineIds = new Set<string>();
+    const uniquePairs: MatchLinkPair[] = [];
+    for (const pair of pairs) {
+      if (seenLineIds.has(pair.statementLineId)) {
+        continue;
+      }
+      seenLineIds.add(pair.statementLineId);
+      uniquePairs.push(pair);
+    }
+
+    const unlinkedPairs: MatchLinkPair[] = [];
+    const failedPairs: MatchLinkPair[] = [];
+
+    for (const pair of uniquePairs) {
+      try {
+        const { data: updatedLine, error: lineError } = await this.supabaseService.client
+          .from('statement_lines')
+          .update({
+            matched_expense_id: null,
+            match_confidence: 'unmatched',
+          })
+          .eq('id', pair.statementLineId)
+          .eq('statement_id', statementId)
+          .select('id')
+          .single();
+
+        if (lineError || !updatedLine) {
+          failedPairs.push(pair);
+          continue;
+        }
+
+        const { data: updatedExpense, error: expenseError } = await this.supabaseService.client
+          .from('expenses')
+          .update({ status: 'pending' })
+          .eq('id', pair.expenseId)
+          .select('id')
+          .single();
+
+        if (expenseError || !updatedExpense) {
+          await this.rollbackStatementLineLink(pair.statementLineId, pair.expenseId, 'matched');
+          failedPairs.push(pair);
+          continue;
+        }
+
+        unlinkedPairs.push(pair);
+      } catch {
+        await this.rollbackStatementLineLink(pair.statementLineId, pair.expenseId, 'matched');
+        failedPairs.push(pair);
+      }
+    }
+
+    return { unlinkedPairs, failedPairs };
   }
 
   /**

@@ -1,0 +1,51 @@
+<div class="modal-overlay">
+  <button
+    type="button"
+    class="modal-backdrop-btn"
+    aria-label="Cerrar confirmación"
+    (click)="onClose()"
+  ></button>
+
+  <section
+    class="modal-dialog"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="bulk-unlink-modal-title"
+  >
+    <header class="modal-header">
+      <h2 id="bulk-unlink-modal-title" class="modal-title">
+        ¿Desvincular todos los movimientos?
+      </h2>
+      <button
+        type="button"
+        class="close-btn"
+        aria-label="Cerrar"
+        [disabled]="isUnlinking()"
+        (click)="onClose()"
+      >
+        ✕
+      </button>
+    </header>
+
+    <p class="modal-description">
+      @if (count() === 1) {
+        Se desvinculará 1 movimiento de este resumen. Volverá a «Sin comprobante» y el gasto quedará como «Pendiente». No se eliminará ningún registro.
+      } @else {
+        Se desvincularán {{ count() }} movimientos de este resumen. Volverán a «Sin comprobante» y los gastos quedarán como «Pendiente». No se eliminará ningún registro.
+      }
+    </p>
+
+    <footer class="modal-footer">
+      <button type="button" class="btn-secondary" [disabled]="isUnlinking()" (click)="onClose()">
+        Cancelar
+      </button>
+      <button type="button" class="btn-danger" [disabled]="isUnlinking()" (click)="onConfirm()">
+        @if (isUnlinking()) {
+          Desvinculando...
+        } @else {
+          Desvincular todos
+        }
+      </button>
+    </footer>
+  </section>
+</div>

@@ -1,9 +1,17 @@
+.gallery-page,
+.gallery-header,
+.ticket-card,
+.media-placeholder,
+.ticket-footer,
+.empty-state {
+  display: flex;
+  flex-direction: column;
+}
+
 .gallery-page {
   max-width: 1024px;
   margin: 0 auto;
   padding: 1rem;
-  display: flex;
-  flex-direction: column;
   gap: 1rem;
 }
 
@@ -14,8 +22,6 @@
 }
 
 .gallery-header {
-  display: flex;
-  flex-direction: column;
   align-items: flex-start;
   gap: 0.35rem;
 }
@@ -51,7 +57,6 @@
 .page-subtitle {
   font-size: 0.9rem;
   color: #64748b;
-  font-variant-numeric: tabular-nums;
 }
 
 .gallery-grid {
@@ -78,7 +83,7 @@
 }
 
 .card {
-  background: #ffffff;
+  background: #fff;
   border: 1px solid #e2e8f0;
   overflow: hidden;
 }
@@ -90,8 +95,7 @@
 }
 
 .ticket-card {
-  display: flex;
-  flex-direction: column;
+  height: 100%;
 }
 
 .ticket-media {
@@ -122,8 +126,6 @@
   width: 100%;
   height: 100%;
   padding: 0.75rem;
-  display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
@@ -145,36 +147,27 @@
   }
 }
 
-.placeholder-text {
+.placeholder-text,
+.placeholder-error {
   font-size: 0.8rem;
+}
+
+.placeholder-text,
+.ticket-date,
+.empty-text {
   color: #64748b;
 }
 
 .placeholder-error {
-  font-size: 0.8rem;
   font-weight: 600;
   color: #b91c1c;
-}
-
-.btn-retry-thumb {
-  min-height: 36px;
-  padding: 0.35rem 0.75rem;
-  border: 1px solid #fecaca;
-  border-radius: 8px;
-  background: #ffffff;
-  color: #b91c1c;
-  font-size: 0.8rem;
-  font-weight: 600;
-  cursor: pointer;
 }
 
 .ticket-footer {
   width: 100%;
   padding: 0.65rem 0.75rem;
   border: 0;
-  background: #ffffff;
-  display: flex;
-  flex-direction: column;
+  background: #fff;
   align-items: stretch;
   gap: 0.28rem;
   text-align: left;
@@ -192,8 +185,6 @@
 
 .ticket-date {
   font-size: 0.78rem;
-  color: #64748b;
-  font-variant-numeric: tabular-nums;
 }
 
 .ticket-badges {
@@ -216,7 +207,8 @@
 }
 
 .badge-cash,
-.badge-status-matched {
+.badge-status-matched,
+.alert-success {
   background: #f0fdf4;
   color: #15803d;
 }
@@ -226,7 +218,8 @@
   color: #b45309;
 }
 
-.badge-status-unmatched {
+.badge-status-unmatched,
+.alert-error {
   background: #fef2f2;
   color: #b91c1c;
 }
@@ -236,8 +229,69 @@
   font-size: 0.85rem;
   font-weight: 700;
   color: #0f172a;
-  font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+.page-subtitle,
+.ticket-date,
+.ticket-amount {
+  font-variant-numeric: tabular-nums;
+}
+
+.ticket-actions {
+  margin-top: auto;
+  padding: 12px 0.75rem 0.65rem;
+  border-top: 1px solid #e2e8f0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.btn-primary,
+.btn-outline,
+.btn-retry-thumb,
+.action-btn {
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-outline,
+.btn-retry-thumb,
+.action-btn {
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  color: #0f172a;
+}
+
+.btn-retry-thumb,
+.action-btn {
+  min-height: 36px;
+  padding: 0.35rem 0.7rem;
+  font-size: 0.82rem;
+}
+
+.action-btn:hover {
+  background: #f8fafc;
+}
+
+.action-btn-danger,
+.btn-retry-thumb {
+  color: #b91c1c;
+  border-color: #fecaca;
+}
+
+.action-btn-danger:hover {
+  background: #fef2f2;
+}
+
+.alert-error,
+.alert-success {
+  padding: 0.8rem 1rem;
+  border-radius: 10px;
+  border: 1px solid #fecaca;
+  font-size: 0.9rem;
 }
 
 .alert-error {
@@ -246,18 +300,14 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 0.85rem 1rem;
-  border-radius: 10px;
-  background: #fef2f2;
-  border: 1px solid #fecaca;
-  color: #b91c1c;
-  font-size: 0.9rem;
+}
+
+.alert-success {
+  border-color: #bbf7d0;
 }
 
 .empty-state {
   padding: 2rem 1.25rem;
-  display: flex;
-  flex-direction: column;
   align-items: center;
   text-align: center;
   gap: 0.9rem;
@@ -265,7 +315,13 @@
 
 .empty-text {
   font-size: 0.92rem;
-  color: #64748b;
+}
+
+.empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.65rem;
 }
 
 .btn-primary,
@@ -275,21 +331,12 @@
   justify-content: center;
   min-height: 40px;
   padding: 0.5rem 1rem;
-  border-radius: 8px;
   font-size: 0.88rem;
-  font-weight: 600;
-  cursor: pointer;
   text-decoration: none;
 }
 
 .btn-primary {
   border: 0;
   background: #1d4ed8;
-  color: #ffffff;
-}
-
-.btn-outline {
-  border: 1px solid #cbd5e1;
-  background: #ffffff;
-  color: #0f172a;
+  color: #fff;
 }

@@ -236,6 +236,20 @@
       @if (matchedPairViews().length === 0) {
         <div class="card empty-tab">Todavía no hay consumos conciliados en este resumen.</div>
       } @else {
+        <div class="matched-toolbar">
+          <span class="matched-summary">
+            {{ matchedPairViews().length === 1 ? '1 movimiento conciliado' : matchedPairViews().length + ' movimientos conciliados' }}
+          </span>
+          <button
+            type="button"
+            class="btn-outline btn-danger-outline"
+            [disabled]="isBusyAction()"
+            (click)="openBulkUnlinkModal()"
+          >
+            Desvincular todos
+          </button>
+        </div>
+
         <div class="items-list">
           @for (item of matchedPairViews(); track item.line.id) {
             <article class="card item-card">
@@ -348,6 +362,14 @@
       [errorMessage]="modalError()"
       (submitted)="onCreateExpenseSubmitted($event)"
       (closed)="closeCreateExpenseModal()"
+    />
+  }
+  @if (showBulkUnlinkModal()) {
+    <app-bulk-unlink-modal
+      [count]="matchedLines().length"
+      [isUnlinking]="isBusyAction()"
+      (confirmed)="confirmBulkUnlink()"
+      (closed)="closeBulkUnlinkModal()"
     />
   }
 </section>
