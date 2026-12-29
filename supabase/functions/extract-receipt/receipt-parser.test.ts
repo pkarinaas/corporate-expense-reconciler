@@ -56,10 +56,35 @@ Deno.test('validateAndNormalizeInput strips data URL prefix for JPEG and PNG', (
   });
 });
 
+Deno.test('validateAndNormalizeInput accepts application/pdf as raw base64 and data URL', () => {
+  const rawPdf = validateAndNormalizeInput({
+    imageBase64: SAMPLE_BASE64,
+    mimeType: 'application/pdf',
+  });
+  assertEquals(rawPdf, {
+    ok: true,
+    value: {
+      imageBase64: SAMPLE_BASE64,
+      mimeType: 'application/pdf',
+    },
+  });
+
+  const dataUrlPdf = validateAndNormalizeInput({
+    imageBase64: `data:application/pdf;base64,${SAMPLE_BASE64}`,
+  });
+  assertEquals(dataUrlPdf, {
+    ok: true,
+    value: {
+      imageBase64: SAMPLE_BASE64,
+      mimeType: 'application/pdf',
+    },
+  });
+});
+
 Deno.test('validateAndNormalizeInput rejects unsupported MIME types and oversized payloads', () => {
   const unsupportedMime = validateAndNormalizeInput({
     imageBase64: SAMPLE_BASE64,
-    mimeType: 'application/pdf',
+    mimeType: 'text/plain',
   });
   assertEquals(unsupportedMime.ok, false);
 

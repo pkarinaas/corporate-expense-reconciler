@@ -298,4 +298,63 @@ describe('TicketsMonthGalleryPage', () => {
       'El período seleccionado no es válido.',
     );
   });
+
+  it('renders PDF document card instead of img while keeping Editar and Eliminar working without opening viewer', async () => {
+    await setupGallery('2026-11');
+    const host = fixture.nativeElement as HTMLElement;
+
+    const pdfExpense: Expense = {
+      ...monthExpenses[0],
+      id: 'exp-pdf',
+      merchant: 'Edesur S.A.',
+      receipt_storage_path: 'user-1/2026/11/exp-pdf.pdf',
+    };
+    getMonthExpensesWithReceiptsSpy.mockResolvedValueOnce([pdfExpense]);
+    createSignedUrlsBatchSpy.mockResolvedValueOnce(
+      new Map<string, SignedUrlBatchEntry>([
+        [
+          'user-1/2026/11/exp-pdf.pdf',
+          { signedUrl: 'https://example.supabase.co/exp-pdf.pdf?token=abc', error: null },
+        ],
+      ]),
+    );
+
+    paramMap$.next(convertToParamMap({ yearMonth: '2026-11' }));
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const pdfPreviewBtn = host.querySelector('.ticket-pdf-preview') as HTMLButtonElement;
+    expect(pdfPreviewBtn).toBeTruthy();
+    expect(pdfPreviewBtn.getAttribute('aria-label')).toContain(
+      'Abrir comprobante PDF de Edesur S.A.',
+    );
+
+    const pdfSheet = pdfPreviewBtn.querySelector('svg.pdf-sheet');
+    expect(pdfSheet).toBeTruthy();
+    expect(pdfSheet?.getAttribute('aria-hidden')).toBe('true');
+    expect(pdfPreviewBtn.querySelector('.ticket-pdf-badge')?.textContent?.trim()).toBe('PDF');
+    expect(pdfPreviewBtn.querySelector('.pdf-cta')?.textContent?.trim()).toBe('Ver PDF');
+    expect(host.querySelector('img.ticket-thumb')).toBeNull();
+
+    pdfPreviewBtn.click();
+    fixture.detectChanges();
+    expect(host.querySelector('app-receipt-viewer-modal')).toBeTruthy();
+
+    (host.querySelector('app-receipt-viewer-modal .close-btn') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(host.querySelector('app-receipt-viewer-modal')).toBeNull();
+
+    (host.querySelector('.ticket-actions .action-btn') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(host.querySelector('app-receipt-viewer-modal')).toBeNull();
+    expect(host.querySelector('app-expense-edit-modal')).toBeTruthy();
+
+    (host.querySelector('app-expense-edit-modal .btn-close') as HTMLButtonElement)?.click();
+    fixture.detectChanges();
+
+    (host.querySelector('.ticket-actions .action-btn-danger') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(host.querySelector('app-receipt-viewer-modal')).toBeNull();
+    expect(host.querySelector('app-expense-delete-modal')).toBeTruthy();
+  });
 });

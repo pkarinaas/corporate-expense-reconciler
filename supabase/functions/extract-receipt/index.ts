@@ -11,7 +11,7 @@ const GEMINI_TIMEOUT_MS = 55_000;
 
 const RECEIPT_EXTRACTION_PROMPT = [
   'You are an Argentine accounting OCR assistant extracting structured fields from purchase receipts and invoices (tickets, Factura A/B/C).',
-  'Analyze the provided receipt image and extract only clearly legible values.',
+  'Analyze the provided receipt image or PDF document and extract only clearly legible values.',
   'Formatting rules:',
   '- Argentine receipts often format numbers with dots for thousands and commas for decimals (e.g., "87.018,64" -> 87018.64). Return total_amount as a standard decimal number.',
   '- Dates on Argentine receipts are usually DD/MM/YYYY or DD/MM/YY. Convert purchase_date strictly to ISO 8601 format YYYY-MM-DD.',
@@ -207,7 +207,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
       }
 
       if (geminiResponse.status === 400) {
-        return createJsonResponse({ error: 'Receipt image could not be processed.' }, 400);
+        return createJsonResponse({ error: 'Receipt file could not be processed.' }, 400);
       }
 
       return createJsonResponse({ error: 'Failed to process receipt with AI service.' }, 502);

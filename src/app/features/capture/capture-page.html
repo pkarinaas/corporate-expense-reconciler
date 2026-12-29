@@ -16,13 +16,58 @@
     <input
       #galleryInput
       type="file"
-      accept="image/*"
+      accept="image/*,application/pdf"
       class="visually-hidden"
-      aria-label="Elegir comprobante de la galería"
+      aria-label="Elegir imagen o PDF del comprobante"
       (change)="onFileSelected($event)"
     />
 
-    @if (previewUrl(); as currentPreview) {
+    @if (attachedPdf(); as pdf) {
+      <div class="preview-box">
+        <div class="pdf-preview-card">
+          <svg
+            class="pdf-preview-icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+            <polyline points="14 2 14 8 20 8" />
+            <line x1="8" y1="13" x2="16" y2="13" />
+            <line x1="8" y1="17" x2="13" y2="17" />
+          </svg>
+          <div class="pdf-preview-meta">
+            <span class="pdf-preview-name">{{ pdf.name }}</span>
+            @if (attachedPdfSizeLabel(); as sizeLabel) {
+              <span class="size-badge size-badge-pdf">{{ sizeLabel }}</span>
+            }
+          </div>
+        </div>
+
+        <div class="preview-actions">
+          <button
+            type="button"
+            class="btn-secondary"
+            [disabled]="isBusy()"
+            (click)="galleryInput.click()"
+          >
+            Cambiar archivo
+          </button>
+          <button
+            type="button"
+            class="btn-secondary"
+            [disabled]="isSaving()"
+            (click)="onRemoveAttachment()"
+          >
+            Quitar archivo
+          </button>
+        </div>
+      </div>
+    } @else if (previewUrl(); as currentPreview) {
       <div class="preview-box">
         <img
           [src]="currentPreview"
@@ -39,15 +84,15 @@
             type="button"
             class="btn-secondary"
             [disabled]="isBusy()"
-            (click)="cameraInput.click()"
+            (click)="galleryInput.click()"
           >
-            Cambiar foto
+            Cambiar archivo
           </button>
           <button
             type="button"
             class="btn-secondary"
             [disabled]="isSaving()"
-            (click)="onRemovePhoto()"
+            (click)="onRemoveAttachment()"
           >
             Quitar foto
           </button>
@@ -69,8 +114,9 @@
           [disabled]="isBusy()"
           (click)="galleryInput.click()"
         >
-          Elegir de la galería
+          Elegir imagen o PDF
         </button>
+        <p class="capture-hint">JPG, PNG, WebP o PDF (máx. 5 MB)</p>
       </div>
     }
 
