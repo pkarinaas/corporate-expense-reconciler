@@ -241,6 +241,19 @@
   border: 1px solid #e2e8f0;
 }
 
+.matched-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.matched-summary {
+  color: #64748b;
+  font-size: 0.85rem;
+}
+
 .badge {
   padding: 0.16rem 0.5rem;
   border-radius: 999px;

@@ -1,7 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
-import { Expense } from '../../core/models/expense.model';
+import { Expense, UpdateExpenseInput } from '../../core/models/expense.model';
+import { ExpenseService } from '../../core/services/expense.service';
 import { SignedUrlBatchEntry, TicketsService } from '../../core/services/tickets.service';
 import { TicketsMonthGalleryPage } from './tickets-month-gallery-page';
 
@@ -17,6 +18,10 @@ describe('TicketsMonthGalleryPage', () => {
   let getSingleReceiptSignedUrlSpy: ReturnType<
     typeof vi.fn<(storagePath: string) => Promise<string>>
   >;
+  let updateExpenseSpy: ReturnType<
+    typeof vi.fn<(id: string, input: UpdateExpenseInput) => Promise<Expense>>
+  >;
+  let deleteExpenseSpy: ReturnType<typeof vi.fn<(expense: Expense) => Promise<void>>>;
 
   const monthExpenses: Expense[] = [
     {
@@ -74,6 +79,10 @@ describe('TicketsMonthGalleryPage', () => {
     getSingleReceiptSignedUrlSpy = vi
       .fn<(storagePath: string) => Promise<string>>()
       .mockResolvedValue('https://example.supabase.co/exp-2-retried.jpg');
+    updateExpenseSpy = vi.fn<(id: string, input: UpdateExpenseInput) => Promise<Expense>>();
+    deleteExpenseSpy = vi
+      .fn<(expense: Expense) => Promise<void>>()
+      .mockResolvedValue(undefined);
 
     await TestBed.configureTestingModule({
       imports: [TicketsMonthGalleryPage],
@@ -89,6 +98,13 @@ describe('TicketsMonthGalleryPage', () => {
             getMonthExpensesWithReceipts: getMonthExpensesWithReceiptsSpy,
             createSignedUrlsBatch: createSignedUrlsBatchSpy,
             getSingleReceiptSignedUrl: getSingleReceiptSignedUrlSpy,
+          },
+        },
+        {
+          provide: ExpenseService,
+          useValue: {
+            updateExpense: updateExpenseSpy,
+            deleteExpense: deleteExpenseSpy,
           },
         },
       ],
@@ -132,6 +148,7 @@ describe('TicketsMonthGalleryPage', () => {
     expect(cards[1].querySelector('.ticket-footer .badge-status-matched')?.textContent?.trim()).toBe(
       'Conciliado',
     );
+    expect(cards[0].querySelectorAll('.ticket-actions .action-btn').length).toBe(2);
     expect(cards[1].querySelector('.placeholder-error')?.textContent).toContain('No se pudo cargar');
 
     (cards[1].querySelector('.btn-retry-thumb') as HTMLButtonElement).click();
@@ -169,6 +186,106 @@ describe('TicketsMonthGalleryPage', () => {
     expect(getSingleReceiptSignedUrlSpy).toHaveBeenCalledWith('user-1/2026/11/exp-1.jpg');
     expect((host.querySelector('.receipt-image') as HTMLImageElement).src).toContain(
       'exp-1-new.jpg',
+    );
+  });
+
+  it('edits ticket without opening viewer modal, updates card in place, and removes it when moved to another month', async () => {
+    await setupGallery('2026-11');
+    const host = fixture.nativeElement as HTMLElement;
+
+    const firstEditBtn = host.querySelector('.ticket-actions .action-btn') as HTMLButtonElement;
+    firstEditBtn.click();
+    fixture.detectChanges();
+
+    expect(host.querySelector('app-receipt-viewer-modal')).toBeNull();
+    expect(host.querySelector('app-expense-edit-modal')).toBeTruthy();
+
+    updateExpenseSpy.mockResolvedValueOnce({
+      ...monthExpenses[0],
+      merchant: 'Shell Argentina',
+      total_amount: 135000,
+    });
+
+    const merchantInput = host.querySelector('#edit-merchant') as HTMLInputElement;
+    merchantInput.value = 'Shell Argentina';
+    merchantInput.dispatchEvent(new Event('input'));
+
+    const amountInput = host.querySelector('#edit-amount') as HTMLInputElement;
+    amountInput.value = '135000';
+    amountInput.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    (host.querySelector('.edit-form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(updateExpenseSpy).toHaveBeenCalledWith(
+      'exp-1',
+      expect.objectContaining({ merchant: 'Shell Argentina', total_amount: 135000 }),
+    );
+    expect(host.textContent).toContain('Shell Argentina');
+    expect(host.textContent).toContain('$ 135.000,00');
+    expect(host.querySelector('.page-subtitle')?.textContent).toContain('2 tickets');
+
+    // Moving ticket to a different month removes it from current gallery and updates counter
+    updateExpenseSpy.mockResolvedValueOnce({
+      ...monthExpenses[0],
+      merchant: 'Shell Argentina',
+      purchase_date: '2026-10-15',
+    });
+
+    (host.querySelector('.ticket-actions .action-btn') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const dateInput = host.querySelector('#edit-date') as HTMLInputElement;
+    dateInput.value = '2026-10-15';
+    dateInput.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    (host.querySelector('.edit-form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(host.querySelectorAll('.ticket-card').length).toBe(1);
+    expect(host.querySelector('.page-subtitle')?.textContent).toContain('1 ticket');
+    expect(host.textContent).not.toContain('Shell Argentina');
+  });
+
+  it('deletes tickets via confirmation modal without opening viewer modal and shows empty state after last ticket', async () => {
+    await setupGallery('2026-11');
+    const host = fixture.nativeElement as HTMLElement;
+
+    const firstDeleteBtn = host.querySelector(
+      '.ticket-actions .action-btn-danger',
+    ) as HTMLButtonElement;
+    firstDeleteBtn.click();
+    fixture.detectChanges();
+
+    expect(host.querySelector('app-receipt-viewer-modal')).toBeNull();
+    expect(host.querySelector('app-expense-delete-modal')).toBeTruthy();
+
+    (host.querySelector('.btn-danger') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(deleteExpenseSpy).toHaveBeenCalledWith(monthExpenses[0]);
+    expect(host.querySelectorAll('.ticket-card').length).toBe(1);
+    expect(host.querySelector('.page-subtitle')?.textContent).toContain('1 ticket');
+
+    // Delete remaining ticket to trigger empty state
+    (host.querySelector('.ticket-actions .action-btn-danger') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    (host.querySelector('.btn-danger') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(deleteExpenseSpy).toHaveBeenCalledTimes(2);
+    expect(host.querySelectorAll('.ticket-card').length).toBe(0);
+    expect(host.querySelector('.empty-state')?.textContent).toContain(
+      'No hay comprobantes con imagen registrados en este mes.',
+    );
+    expect(host.querySelector('.empty-state a[href="/tickets"]')?.textContent?.trim()).toBe(
+      'Volver a meses',
     );
   });
 

@@ -1,8 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { Expense, ExpenseStatus } from '../../core/models/expense.model';
+import { Expense, ExpenseStatus, UpdateExpenseInput } from '../../core/models/expense.model';
+import { ExpenseService } from '../../core/services/expense.service';
 import { TicketsService } from '../../core/services/tickets.service';
+import { ExpenseDeleteModal } from '../../shared/components/expense-delete-modal/expense-delete-modal';
+import { ExpenseEditModal } from '../../shared/components/expense-edit-modal/expense-edit-modal';
 import { ReceiptViewerModalComponent } from '../../shared/components/receipt-viewer-modal/receipt-viewer-modal.component';
 import {
   formatTicketArsCurrency,
@@ -39,12 +42,22 @@ function getStatusBadgeClass(status: ExpenseStatus): string {
   }
 }
 
+function sortItemsDescending(items: readonly TicketGalleryItem[]): TicketGalleryItem[] {
+  return [...items].sort((a, b) => {
+    const dateDiff = b.expense.purchase_date.localeCompare(a.expense.purchase_date);
+    if (dateDiff !== 0) {
+      return dateDiff;
+    }
+    return b.expense.created_at.localeCompare(a.expense.created_at);
+  });
+}
+
 /**
  * Container page displaying a responsive gallery of receipt thumbnails for a single YYYY-MM month.
  */
 @Component({
   selector: 'app-tickets-month-gallery-page',
-  imports: [RouterLink, ReceiptViewerModalComponent],
+  imports: [RouterLink, ReceiptViewerModalComponent, ExpenseEditModal, ExpenseDeleteModal],
   templateUrl: './tickets-month-gallery-page.html',
   styleUrl: './tickets-month-gallery-page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -52,6 +65,7 @@ function getStatusBadgeClass(status: ExpenseStatus): string {
 export class TicketsMonthGalleryPage {
   private readonly route = inject(ActivatedRoute);
   private readonly ticketsService = inject(TicketsService);
+  private readonly expenseService = inject(ExpenseService);
 
   private loadSequence = 0;
 
@@ -59,7 +73,16 @@ export class TicketsMonthGalleryPage {
   protected readonly items = signal<TicketGalleryItem[]>([]);
   protected readonly isLoading = signal<boolean>(true);
   protected readonly loadError = signal<string | null>(null);
+  protected readonly successMessage = signal<string | null>(null);
   protected readonly selectedTicketId = signal<string | null>(null);
+
+  protected readonly editingExpense = signal<Expense | null>(null);
+  protected readonly isUpdating = signal<boolean>(false);
+  protected readonly editError = signal<string | null>(null);
+
+  protected readonly deletingExpense = signal<Expense | null>(null);
+  protected readonly isDeleting = signal<boolean>(false);
+  protected readonly deleteError = signal<string | null>(null);
 
   protected readonly monthMetadata = computed(() => getMonthCalendarMetadata(this.yearMonth()));
 
@@ -95,11 +118,21 @@ export class TicketsMonthGalleryPage {
     return parts.join(' · ') || null;
   });
 
+  protected readonly deletingFormattedAmount = computed(() => {
+    const target = this.deletingExpense();
+    return target ? formatTicketArsCurrency(target.total_amount) : '';
+  });
+
   constructor() {
     this.route.paramMap.pipe(takeUntilDestroyed()).subscribe((params) => {
       const monthParam = params.get('yearMonth') ?? '';
       this.yearMonth.set(monthParam);
       this.selectedTicketId.set(null);
+      this.editingExpense.set(null);
+      this.editError.set(null);
+      this.deletingExpense.set(null);
+      this.deleteError.set(null);
+      this.successMessage.set(null);
       void this.loadMonthGallery(monthParam);
     });
   }
@@ -114,6 +147,113 @@ export class TicketsMonthGalleryPage {
 
   protected closeTicketModal(): void {
     this.selectedTicketId.set(null);
+  }
+
+  protected openEditModal(expense: Expense, event: Event): void {
+    event.stopPropagation();
+    this.successMessage.set(null);
+    this.editError.set(null);
+    this.editingExpense.set(expense);
+  }
+
+  protected closeEditModal(): void {
+    this.editingExpense.set(null);
+    this.editError.set(null);
+  }
+
+  protected async saveExpenseEdit(input: UpdateExpenseInput): Promise<void> {
+    const target = this.editingExpense();
+    if (!target || this.isUpdating()) {
+      return;
+    }
+
+    this.isUpdating.set(true);
+    this.editError.set(null);
+
+    try {
+      const updated = await this.expenseService.updateExpense(target.id, input);
+      const activeMonth = this.yearMonth().trim();
+      const updatedMonth = updated.purchase_date.slice(0, 7);
+
+      if (updatedMonth !== activeMonth) {
+        this.items.update((list) => list.filter((item) => item.expense.id !== updated.id));
+        if (this.selectedTicketId() === updated.id) {
+          this.selectedTicketId.set(null);
+        }
+        this.editingExpense.set(null);
+        this.successMessage.set('Gasto actualizado y movido a otro mes.');
+        return;
+      }
+
+      this.items.update((list) =>
+        sortItemsDescending(
+          list.map((item) =>
+            item.expense.id === updated.id
+              ? {
+                  ...item,
+                  expense: updated,
+                  formattedDate: formatTicketDisplayDate(updated.purchase_date),
+                  formattedAmount: formatTicketArsCurrency(updated.total_amount),
+                  paymentLabel: getTicketPaymentMethodLabel(updated.payment_method),
+                  statusLabel: getTicketStatusLabel(updated.status),
+                  statusClass: getStatusBadgeClass(updated.status),
+                }
+              : item,
+          ),
+        ),
+      );
+
+      this.editingExpense.set(null);
+      this.successMessage.set('Gasto actualizado correctamente.');
+    } catch (error: unknown) {
+      this.editError.set(
+        error instanceof Error
+          ? error.message
+          : 'No se pudo actualizar el gasto. Intentá nuevamente.',
+      );
+    } finally {
+      this.isUpdating.set(false);
+    }
+  }
+
+  protected openDeleteModal(expense: Expense, event: Event): void {
+    event.stopPropagation();
+    this.successMessage.set(null);
+    this.deleteError.set(null);
+    this.deletingExpense.set(expense);
+  }
+
+  protected closeDeleteModal(): void {
+    this.deletingExpense.set(null);
+    this.deleteError.set(null);
+  }
+
+  protected async confirmDeleteExpense(): Promise<void> {
+    const target = this.deletingExpense();
+    if (!target || this.isDeleting()) {
+      return;
+    }
+
+    this.isDeleting.set(true);
+    this.deleteError.set(null);
+
+    try {
+      await this.expenseService.deleteExpense(target);
+      this.items.update((list) => list.filter((item) => item.expense.id !== target.id));
+      if (this.selectedTicketId() === target.id) {
+        this.selectedTicketId.set(null);
+      }
+      this.deletingExpense.set(null);
+      this.successMessage.set('Gasto eliminado correctamente.');
+    } catch (error: unknown) {
+      this.deleteError.set(
+        error instanceof Error
+          ? error.message
+          : 'No se pudo eliminar el gasto. Intentá nuevamente.',
+      );
+    } finally {
+      this.isDeleting.set(false);
+    }
   }
 
   protected onThumbnailError(expenseId: string): void {

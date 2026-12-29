@@ -34,6 +34,7 @@ import {
   getLineInstallment,
   isLineFeeOrTax,
 } from '../../utils/statement-formatters';
+import { BulkUnlinkModal } from '../bulk-unlink-modal/bulk-unlink-modal';
 import { CreateExpenseFromLineModal } from '../create-expense-from-line-modal/create-expense-from-line-modal';
 import { ManualLinkModal } from '../manual-link-modal/manual-link-modal';
 
@@ -111,7 +112,7 @@ function deriveStatementStatus(lines: readonly StatementLine[]): StatementStatus
  */
 @Component({
   selector: 'app-reconciliation-workspace',
-  imports: [ManualLinkModal, CreateExpenseFromLineModal],
+  imports: [BulkUnlinkModal, ManualLinkModal, CreateExpenseFromLineModal],
   templateUrl: './reconciliation-workspace.html',
   styleUrl: './reconciliation-workspace.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -141,6 +142,7 @@ export class ReconciliationWorkspace {
   protected readonly linkingLine = signal<StatementLine | null>(null);
   protected readonly linkingExpense = signal<Expense | null>(null);
   protected readonly creatingExpenseForLine = signal<StatementLine | null>(null);
+  protected readonly showBulkUnlinkModal = signal(false);
   protected readonly modalError = signal<string | null>(null);
 
   constructor() {
@@ -152,6 +154,7 @@ export class ReconciliationWorkspace {
           this.lines.set([...current.lines]);
           this.ignoredSuggestionKeys.set(new Set());
           this.activeTab.set('unmatched');
+          this.showBulkUnlinkModal.set(false);
           this.actionError.set(null);
           this.successMessage.set(null);
           void this.loadCandidateExpenses(current);
@@ -449,6 +452,93 @@ export class ReconciliationWorkspace {
     } catch (error: unknown) {
       this.modalError.set(
         error instanceof Error ? error.message : 'No se pudo crear el gasto faltante.',
+      );
+    } finally {
+      this.isBusyAction.set(false);
+    }
+  }
+
+  protected openBulkUnlinkModal(): void {
+    if (this.matchedLines().length === 0 || this.isBusyAction()) {
+      return;
+    }
+    this.showBulkUnlinkModal.set(true);
+  }
+
+  protected closeBulkUnlinkModal(): void {
+    if (!this.isBusyAction()) {
+      this.showBulkUnlinkModal.set(false);
+    }
+  }
+
+  protected async confirmBulkUnlink(): Promise<void> {
+    if (this.isBusyAction()) {
+      return;
+    }
+
+    const statementId = this.statement().id;
+    const pairs: MatchLinkPair[] = this.matchedLines()
+      .filter((line) => line.statement_id === statementId && line.matched_expense_id !== null)
+      .map((line) => ({
+        statementLineId: line.id,
+        expenseId: line.matched_expense_id as string,
+      }));
+
+    if (pairs.length === 0) {
+      this.showBulkUnlinkModal.set(false);
+      return;
+    }
+
+    this.clearActionMessages();
+    this.isBusyAction.set(true);
+
+    try {
+      const result = await this.reconciliationService.unlinkStatementLines(statementId, pairs);
+      const unlinkedLineIds = new Set(result.unlinkedPairs.map((pair) => pair.statementLineId));
+      const unlinkedExpenseIds = new Set(result.unlinkedPairs.map((pair) => pair.expenseId));
+
+      if (result.unlinkedPairs.length > 0) {
+        this.lines.update((items) =>
+          items.map((item) =>
+            unlinkedLineIds.has(item.id)
+              ? { ...item, matched_expense_id: null, match_confidence: 'unmatched' }
+              : item,
+          ),
+        );
+        this.expenses.update((items) =>
+          items.map((exp) =>
+            unlinkedExpenseIds.has(exp.id) ? { ...exp, status: 'pending' } : exp,
+          ),
+        );
+        this.ignoredSuggestionKeys.set(new Set());
+        this.syncStatementUpdate();
+      }
+
+      this.showBulkUnlinkModal.set(false);
+
+      if (result.failedPairs.length === 0) {
+        this.successMessage.set(
+          result.unlinkedPairs.length === 1
+            ? 'Se desvinculó 1 movimiento.'
+            : `Se desvincularon ${result.unlinkedPairs.length} movimientos.`,
+        );
+      } else if (result.unlinkedPairs.length > 0) {
+        const unlinkedLabel =
+          result.unlinkedPairs.length === 1
+            ? 'Se desvinculó 1 movimiento'
+            : `Se desvincularon ${result.unlinkedPairs.length} movimientos`;
+        this.actionError.set(
+          `${unlinkedLabel}, pero no se pudieron desvincular ${result.failedPairs.length}. Intentá nuevamente.`,
+        );
+      } else {
+        this.actionError.set('No se pudieron desvincular los movimientos. Intentá nuevamente.');
+      }
+    } catch (error: unknown) {
+      this.showBulkUnlinkModal.set(false);
+      this.actionError.set(
+        error instanceof Error
+          ? error.message
+          : 'No se pudieron desvincular los movimientos. Intentá nuevamente.',
       );
     } finally {
       this.isBusyAction.set(false);

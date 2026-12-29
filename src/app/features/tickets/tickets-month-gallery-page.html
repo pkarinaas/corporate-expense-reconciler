@@ -12,6 +12,10 @@
     }
   </header>
 
+  @if (successMessage(); as message) {
+    <div class="alert-success" role="status">{{ message }}</div>
+  }
+
   @if (isLoading()) {
     <div class="gallery-grid" role="status" aria-label="Cargando comprobantes del mes">
       <div class="skeleton-tile"></div>
@@ -29,7 +33,10 @@
   } @else if (items().length === 0) {
     <section class="card empty-state">
       <p class="empty-text">No hay comprobantes con imagen registrados en este mes.</p>
-      <a routerLink="/capture" class="btn-primary">Capturar comprobante</a>
+      <div class="empty-actions">
+        <a routerLink="/tickets" class="btn-outline">Volver a meses</a>
+        <a routerLink="/capture" class="btn-primary">Capturar comprobante</a>
+      </div>
     </section>
   } @else {
     <div class="gallery-grid">
@@ -92,6 +99,23 @@
             </div>
             <span class="ticket-amount">{{ item.formattedAmount }}</span>
           </button>
+
+          <div class="ticket-actions">
+            <button
+              type="button"
+              class="action-btn"
+              (click)="openEditModal(item.expense, $event)"
+            >
+              Editar
+            </button>
+            <button
+              type="button"
+              class="action-btn action-btn-danger"
+              (click)="openDeleteModal(item.expense, $event)"
+            >
+              Eliminar
+            </button>
+          </div>
         </article>
       }
     </div>
@@ -107,6 +131,27 @@
       [error]="active.imageError"
       (retry)="retryTicketImage(active.expense.id)"
       (closed)="closeTicketModal()"
+    />
+  }
+
+  @if (editingExpense(); as targetEdit) {
+    <app-expense-edit-modal
+      [expense]="targetEdit"
+      [isSaving]="isUpdating()"
+      [errorMessage]="editError()"
+      (saved)="saveExpenseEdit($event)"
+      (closed)="closeEditModal()"
+    />
+  }
+
+  @if (deletingExpense(); as targetDelete) {
+    <app-expense-delete-modal
+      [expense]="targetDelete"
+      [formattedAmount]="deletingFormattedAmount()"
+      [isDeleting]="isDeleting()"
+      [errorMessage]="deleteError()"
+      (confirmed)="confirmDeleteExpense()"
+      (closed)="closeDeleteModal()"
     />
   }
 </section>

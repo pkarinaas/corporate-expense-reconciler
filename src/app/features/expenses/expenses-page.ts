@@ -14,8 +14,8 @@ import {
   UpdateExpenseInput,
 } from '../../core/models/expense.model';
 import { ExpenseService } from '../../core/services/expense.service';
-import { ExpenseDeleteModal } from './components/expense-delete-modal/expense-delete-modal';
-import { ExpenseEditModal } from './components/expense-edit-modal/expense-edit-modal';
+import { ExpenseDeleteModal } from '../../shared/components/expense-delete-modal/expense-delete-modal';
+import { ExpenseEditModal } from '../../shared/components/expense-edit-modal/expense-edit-modal';
 import { PettyCashSection } from './components/petty-cash-section/petty-cash-section';
 import { ReceiptViewerModalComponent } from '../../shared/components/receipt-viewer-modal/receipt-viewer-modal.component';
 import {
