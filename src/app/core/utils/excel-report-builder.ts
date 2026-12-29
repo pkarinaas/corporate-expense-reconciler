@@ -20,6 +20,15 @@ export interface TicketImageItem {
   readonly height: number;
 }
 
+export interface PdfTicketNoticeItem {
+  readonly expenseId: string;
+  readonly paymentMethod: Expense['payment_method'];
+  readonly purchaseDate: string;
+  readonly merchant: string;
+  readonly totalAmount: number;
+  readonly fileName: string;
+}
+
 export interface PeriodReportInput {
   readonly fromDate: string;
   readonly toDate: string;
@@ -28,6 +37,7 @@ export interface PeriodReportInput {
   readonly expenses: readonly Expense[];
   readonly pettyCashAdjustments: readonly PettyCashAdjustment[];
   readonly tickets?: readonly TicketImageItem[];
+  readonly pdfTickets?: readonly PdfTicketNoticeItem[];
   readonly generatedAt?: Date;
 }
 
@@ -588,7 +598,8 @@ function buildTicketsSheet(workbook: Workbook, input: PeriodReportInput): void {
   sheet.getRow(2).height = 24;
 
   const tickets = input.tickets ?? [];
-  if (tickets.length === 0) {
+  const pdfTickets = input.pdfTickets ?? [];
+  if (tickets.length === 0 && pdfTickets.length === 0) {
     sheet.mergeCells('B4:H4');
     const emptyCell = sheet.getCell('B4');
     emptyCell.value =
@@ -644,6 +655,31 @@ function buildTicketsSheet(workbook: Workbook, input: PeriodReportInput): void {
 
     const rowsOccupied = Math.max(1, Math.ceil(maxImageHeight / 20));
     currentRow += 1 + rowsOccupied + 2;
+  }
+
+  if (pdfTickets.length > 0) {
+    sheet.mergeCells(`B${currentRow}:H${currentRow}`);
+    const pdfHeading = sheet.getCell(`B${currentRow}`);
+    pdfHeading.value = 'COMPROBANTES ADJUNTOS EN PDF (DESCARGADOS POR SEPARADO)';
+    styleMagentaBannerCell(pdfHeading, 10, 'left', true);
+    applyRangeBorder(sheet, currentRow, currentRow, 2, 8);
+    sheet.getRow(currentRow).height = 22;
+    currentRow++;
+
+    for (const pdf of pdfTickets) {
+      sheet.mergeCells(`B${currentRow}:H${currentRow}`);
+      const rowCell = sheet.getCell(`B${currentRow}`);
+      const methodLabel = pdf.paymentMethod === 'cash' ? 'EFECTIVO' : 'TARJETA';
+      rowCell.value = `${methodLabel} · ${formatIsoDateArg(
+        pdf.purchaseDate,
+      )} · ${pdf.merchant.toUpperCase()} · ${formatArsCurrency(pdf.totalAmount)} · ${pdf.fileName}`;
+      rowCell.fill = AMOUNT_GRAY_FILL;
+      rowCell.font = makeCalibriFont({ size: 9, bold: true, colorArgb: 'FF000000' });
+      rowCell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
+      applyRangeBorder(sheet, currentRow, currentRow, 2, 8);
+      sheet.getRow(currentRow).height = 22;
+      currentRow++;
+    }
   }
 }
 

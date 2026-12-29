@@ -115,6 +115,29 @@ describe('ExpensesPage', () => {
     expect(previewButtons.length).toBe(1);
   });
 
+  it('shows Ver PDF label for expenses whose receipt_storage_path ends with .pdf', async () => {
+    getExpensesByDateRangeSpy.mockResolvedValueOnce([
+      {
+        ...sampleExpenses[0],
+        id: 'exp-pdf',
+        merchant: 'Edesur S.A.',
+        receipt_storage_path: 'user-1/2026/11/exp-pdf.pdf',
+      },
+      sampleExpenses[0],
+    ]);
+
+    fixture.destroy();
+    fixture = TestBed.createComponent(ExpensesPage);
+    await fixture.whenStable();
+
+    const element = fixture.nativeElement as HTMLElement;
+    const actionLabels = Array.from(element.querySelectorAll('.action-btn-ticket')).map((btn) =>
+      btn.textContent?.trim(),
+    );
+
+    expect(actionLabels).toEqual(['Ver PDF', 'Ver ticket']);
+  });
+
   it('queries a custom cross-month date range when Desde and Hasta change', async () => {
     const element = fixture.nativeElement as HTMLElement;
     const fromInput = element.querySelector('#expenses-from-date') as HTMLInputElement;

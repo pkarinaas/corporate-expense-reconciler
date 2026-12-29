@@ -5,6 +5,7 @@ import {
   ExtractedReceiptData,
   UpdateExpenseInput,
 } from '../models/expense.model';
+import { PDF_MIME_TYPE } from '../utils/receipt-file';
 import { AuthService } from './auth.service';
 import { SupabaseService } from './supabase.service';
 
@@ -110,16 +111,28 @@ export class ExpenseService {
 
     let receiptStoragePath: string | null = null;
     if (receiptBlob) {
-      receiptStoragePath = this.buildReceiptStoragePath(userId, input.purchase_date, expenseId);
+      const isPdf = receiptBlob.type.trim().toLowerCase() === PDF_MIME_TYPE;
+      const contentType = isPdf ? PDF_MIME_TYPE : 'image/jpeg';
+      const extension = isPdf ? 'pdf' : 'jpg';
+      receiptStoragePath = this.buildReceiptStoragePath(
+        userId,
+        input.purchase_date,
+        expenseId,
+        extension,
+      );
       const { error: uploadError } = await this.supabaseService.client.storage
         .from(RECEIPTS_BUCKET)
         .upload(receiptStoragePath, receiptBlob, {
-          contentType: 'image/jpeg',
+          contentType,
           upsert: false,
         });
 
       if (uploadError) {
-        throw new Error('No se pudo subir la imagen del comprobante. Intentá nuevamente.');
+        throw new Error(
+          isPdf
+            ? 'No se pudo subir el archivo PDF del comprobante. Intentá nuevamente.'
+            : 'No se pudo subir la imagen del comprobante. Intentá nuevamente.',
+        );
       }
     }
 
@@ -254,7 +267,12 @@ export class ExpenseService {
     return data.user.id;
   }
 
-  private buildReceiptStoragePath(userId: string, purchaseDate: string, expenseId: string): string {
+  private buildReceiptStoragePath(
+    userId: string,
+    purchaseDate: string,
+    expenseId: string,
+    extension: 'jpg' | 'pdf' = 'jpg',
+  ): string {
     const match = ISO_DATE_PREFIX_PATTERN.exec(purchaseDate.trim());
     if (!match) {
       throw new Error('La fecha de compra debe tener formato YYYY-MM-DD.');
@@ -262,7 +280,7 @@ export class ExpenseService {
 
     const year = match[1];
     const month = match[2];
-    return `${userId}/${year}/${month}/${expenseId}.jpg`;
+    return `${userId}/${year}/${month}/${expenseId}.${extension}`;
   }
 
   private async cleanupOrphanedReceipt(storagePath: string): Promise<void> {

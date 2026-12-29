@@ -14,6 +14,7 @@ import {
   UpdateExpenseInput,
 } from '../../core/models/expense.model';
 import { ExpenseService } from '../../core/services/expense.service';
+import { isPdfReceiptPath } from '../../core/utils/receipt-file';
 import { ExpenseDeleteModal } from '../../shared/components/expense-delete-modal/expense-delete-modal';
 import { ExpenseEditModal } from '../../shared/components/expense-edit-modal/expense-edit-modal';
 import { PettyCashSection } from './components/petty-cash-section/petty-cash-section';
@@ -37,6 +38,7 @@ export interface ExpenseListItemView {
   readonly statusLabel: string;
   readonly statusClass: string;
   readonly hasReceipt: boolean;
+  readonly isPdfReceipt: boolean;
 }
 
 export interface ExpensesSummary {
@@ -165,6 +167,7 @@ export class ExpensesPage implements OnInit {
       statusLabel: getExpenseStatusLabel(expense.status),
       statusClass: getStatusBadgeClass(expense.status),
       hasReceipt: Boolean(expense.receipt_storage_path?.trim()),
+      isPdfReceipt: isPdfReceiptPath(expense.receipt_storage_path),
     })),
   );
 

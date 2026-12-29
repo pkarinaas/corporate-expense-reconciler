@@ -4,6 +4,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Expense, ExpenseStatus, UpdateExpenseInput } from '../../core/models/expense.model';
 import { ExpenseService } from '../../core/services/expense.service';
 import { TicketsService } from '../../core/services/tickets.service';
+import { isPdfReceiptPath } from '../../core/utils/receipt-file';
 import { ExpenseDeleteModal } from '../../shared/components/expense-delete-modal/expense-delete-modal';
 import { ExpenseEditModal } from '../../shared/components/expense-edit-modal/expense-edit-modal';
 import { ReceiptViewerModalComponent } from '../../shared/components/receipt-viewer-modal/receipt-viewer-modal.component';
@@ -19,6 +20,7 @@ import {
 export interface TicketGalleryItem {
   readonly expense: Expense;
   readonly storagePath: string;
+  readonly isPdf: boolean;
   readonly formattedDate: string;
   readonly formattedAmount: string;
   readonly paymentLabel: string;
@@ -340,6 +342,7 @@ export class TicketsMonthGalleryPage {
         galleryItems.push({
           expense,
           storagePath,
+          isPdf: isPdfReceiptPath(storagePath),
           formattedDate: formatTicketDisplayDate(expense.purchase_date),
           formattedAmount: formatTicketArsCurrency(expense.total_amount),
           paymentLabel: getTicketPaymentMethodLabel(expense.payment_method),

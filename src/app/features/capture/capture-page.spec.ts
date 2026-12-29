@@ -202,4 +202,82 @@ describe('CapturePage', () => {
     expect(component.expenseForm.controls.merchant.value).toBe('');
     expect(component.expenseForm.controls.payment_method.value).toBe('credit_card');
   });
+
+  it('accepts a PDF receipt without calling compression, extracts with application/pdf, and saves original PDF', async () => {
+    extractReceiptSpy.mockResolvedValue({
+      merchant: 'Edesur S.A.',
+      purchase_date: '2026-12-05',
+      receipt_number: '0012-00008888',
+      total_amount: 42300.5,
+      currency: 'ARS',
+      suggested_concept: 'Electricidad',
+    });
+
+    const element = fixture.nativeElement as HTMLElement;
+    const galleryInput = element.querySelectorAll('input[type="file"]')[1] as HTMLInputElement;
+    expect(galleryInput.getAttribute('accept')).toBe('image/*,application/pdf');
+    expect(element.textContent).toContain('JPG, PNG, WebP o PDF (máx. 5 MB)');
+
+    const pdfFile = new File(['%PDF-1.7 invoice'], 'factura-edesur.pdf', {
+      type: 'application/pdf',
+    });
+    Object.defineProperty(galleryInput, 'files', {
+      value: [pdfFile],
+      configurable: true,
+    });
+    galleryInput.dispatchEvent(new Event('change'));
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(compressImageSpy).not.toHaveBeenCalled();
+    expect(extractReceiptSpy).toHaveBeenCalledWith(expect.any(String), 'application/pdf');
+    expect(element.querySelector('.pdf-preview-card')?.textContent).toContain('factura-edesur.pdf');
+    expect(component.expenseForm.controls.merchant.value).toBe('Edesur S.A.');
+
+    const form = element.querySelector('form') as HTMLFormElement;
+    form.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+
+    expect(createExpenseSpy).toHaveBeenCalledTimes(1);
+    const savedBlob = createExpenseSpy.mock.calls[0]?.[1];
+    expect(savedBlob?.type).toBe('application/pdf');
+  });
+
+  it('keeps PDF attached with manual fallback alert on extraction failure and rejects oversized/invalid files', async () => {
+    extractReceiptSpy.mockRejectedValue(new Error('PDF unreadable'));
+
+    const element = fixture.nativeElement as HTMLElement;
+    const galleryInput = element.querySelectorAll('input[type="file"]')[1] as HTMLInputElement;
+
+    const oversizedPdf = new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'huge.pdf', {
+      type: 'application/pdf',
+    });
+    Object.defineProperty(galleryInput, 'files', { value: [oversizedPdf], configurable: true });
+    galleryInput.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(element.querySelector('.alert-error')?.textContent).toContain('5 MB');
+    expect(element.querySelector('.pdf-preview-card')).toBeNull();
+
+    const unsupported = new File(['notes'], 'notes.txt', { type: 'text/plain' });
+    Object.defineProperty(galleryInput, 'files', { value: [unsupported], configurable: true });
+    galleryInput.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(element.querySelector('.alert-error')?.textContent).toContain('Formato no admitido');
+
+    const validPdf = new File(['%PDF-1.7 locked'], 'locked.pdf', { type: 'application/pdf' });
+    Object.defineProperty(galleryInput, 'files', { value: [validPdf], configurable: true });
+    galleryInput.dispatchEvent(new Event('change'));
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(compressImageSpy).not.toHaveBeenCalled();
+    expect(element.querySelector('.pdf-preview-card')?.textContent).toContain('locked.pdf');
+    expect(element.querySelector('.alert-warning')?.textContent).toContain(
+      'No se pudo leer automáticamente el PDF. Podés completar los datos manualmente y guardar el comprobante.',
+    );
+  });
 });

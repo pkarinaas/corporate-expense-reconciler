@@ -92,8 +92,10 @@ describe('ExportPage', () => {
       .mockResolvedValue({
         fileName: 'rendicion_gastos_2026-11-01_a_2026-11-30.xlsx',
         embeddedCount: 2,
+        pdfCount: 0,
         missingCount: 1,
         failedCount: 0,
+        pdfAttachments: [],
       });
 
     const mockService: Pick<ExportReportService, 'loadPeriodData' | 'downloadExcelReport'> = {
