@@ -60,7 +60,14 @@ describe('ReceiptViewerModalComponent', () => {
     expect(document.body.style.overflow).toBe('hidden');
 
     const host = fixture.nativeElement as HTMLElement;
-    expect(host.querySelector('.modal-title')?.textContent?.trim()).toBe('YPF S.A.');
+    expect(host.querySelector('.header-top > .header-meta .modal-title')?.textContent?.trim()).toBe(
+      'YPF S.A.',
+    );
+    expect(host.querySelector('.header-top > .close-btn')?.textContent?.trim()).toBe('×');
+    expect(host.querySelector('.modal-footer .footer-download-btn')).toBeNull();
+    expect(host.querySelector('.footer-right-actions .footer-close-btn')?.textContent?.trim()).toBe(
+      'Cerrar',
+    );
     expect(host.querySelector('.pdf-badge')).toBeNull();
     expect(host.querySelector('.header-details')?.textContent).toContain(
       '20/11/2026 · Combustible · Tarjeta',
@@ -71,7 +78,10 @@ describe('ReceiptViewerModalComponent', () => {
     expect(img?.src).toContain('signed.jpg');
     expect(img?.alt).toBe('Comprobante de YPF S.A.');
 
-    const openLink = host.querySelector('.btn-link') as HTMLAnchorElement | null;
+    const openLink = host.querySelector(
+      '.footer-right-actions .btn-link',
+    ) as HTMLAnchorElement | null;
+    expect(openLink?.textContent?.trim()).toBe('Abrir imagen');
     expect(openLink?.getAttribute('href')).toBe('https://example.supabase.co/signed.jpg');
     expect(openLink?.getAttribute('target')).toBe('_blank');
     expect(openLink?.getAttribute('rel')).toBe('noopener noreferrer');
@@ -99,24 +109,42 @@ describe('ReceiptViewerModalComponent', () => {
     );
     fixture.detectChanges();
 
+    const closedSpy = vi.fn();
+    fixture.componentInstance.closed.subscribe(closedSpy);
+
     const host = fixture.nativeElement as HTMLElement;
-    expect(host.querySelector('.pdf-badge')?.textContent?.trim()).toBe('PDF');
+    expect(host.querySelector('.pdf-badge')).toBeNull();
+    expect(host.querySelector('.modal-header .header-actions')).toBeNull();
     expect(host.querySelector('.receipt-image')).toBeNull();
     expect(host.querySelector('iframe.pdf-frame')).toBeTruthy();
     expect(host.querySelector('.pdf-mobile-card')).toBeNull();
+    expect(host.querySelector('.header-top > .close-btn')?.textContent?.trim()).toBe('×');
 
-    const openLink = host.querySelector('.header-actions a') as HTMLAnchorElement;
+    const downloadBtn = host.querySelector(
+      '.modal-footer .footer-download-btn',
+    ) as HTMLButtonElement;
+    expect(downloadBtn.classList.contains('btn-secondary')).toBe(true);
+    expect(downloadBtn.textContent?.trim()).toBe('Descargar PDF');
+
+    const openLink = host.querySelector(
+      '.modal-footer .footer-right-actions a.btn-link',
+    ) as HTMLAnchorElement;
     expect(openLink.textContent?.trim()).toBe('Abrir en pestaña nueva');
     expect(openLink.getAttribute('target')).toBe('_blank');
     expect(openLink.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(
+      host.querySelector('.modal-footer .footer-right-actions .footer-close-btn')?.textContent?.trim(),
+    ).toBe('Cerrar');
 
-    const downloadBtn = host.querySelector('.header-actions .btn-primary') as HTMLButtonElement;
-    expect(downloadBtn.textContent?.trim()).toBe('Descargar PDF');
     downloadBtn.click();
     await fixture.whenStable();
 
     expect(fetchSpy).toHaveBeenCalledTimes(1);
     expect(clickSpy).toHaveBeenCalledTimes(1);
+
+    (host.querySelector('.header-top > .close-btn') as HTMLButtonElement).click();
+    (host.querySelector('.modal-footer .footer-close-btn') as HTMLButtonElement).click();
+    expect(closedSpy).toHaveBeenCalledTimes(2);
   });
 
   it('renders mobile PDF card with Abrir PDF and Descargar PDF on mobile viewports', async () => {
@@ -136,9 +164,30 @@ describe('ReceiptViewerModalComponent', () => {
     fixture.componentRef.setInput('imageUrl', 'https://example.supabase.co/signed-pdf?token=xyz');
     fixture.detectChanges();
 
+    const closedSpy = vi.fn();
+    fixture.componentInstance.closed.subscribe(closedSpy);
+
     const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.pdf-badge')).toBeNull();
     expect(host.querySelector('iframe.pdf-frame')).toBeNull();
-    expect(host.querySelector('.pdf-mobile-card')?.textContent).toContain('Comprobante en PDF');
+    expect(host.querySelector('.modal-footer .footer-download-btn')).toBeNull();
+    expect(host.querySelector('.modal-footer .btn-link')).toBeNull();
+    expect(host.querySelector('.modal-footer .footer-close-btn')?.textContent?.trim()).toBe(
+      'Cerrar',
+    );
+
+    const headerMetaText = host.querySelector('.header-top > .header-meta')?.textContent ?? '';
+    expect(headerMetaText).toContain('Edesur S.A.');
+    expect(headerMetaText).toContain('10/12/2026 · Electricidad · Tarjeta');
+    expect(headerMetaText).toContain('$ 25.000,00');
+
+    const mobileCard = host.querySelector('.pdf-mobile-card') as HTMLElement;
+    expect(mobileCard.textContent).toContain('Comprobante en PDF');
+    expect(mobileCard.querySelector('.pdf-mobile-meta')).toBeNull();
+    expect(mobileCard.textContent).not.toContain('Edesur S.A.');
+    expect(mobileCard.textContent).not.toContain('10/12/2026');
+    expect(mobileCard.textContent).not.toContain('Electricidad');
+    expect(mobileCard.textContent).not.toContain('$ 25.000,00');
 
     const openLink = host.querySelector('.pdf-mobile-actions a') as HTMLAnchorElement;
     expect(openLink.textContent?.trim()).toBe('Abrir PDF');
@@ -147,6 +196,10 @@ describe('ReceiptViewerModalComponent', () => {
     expect(host.querySelector('.pdf-mobile-actions button')?.textContent?.trim()).toBe(
       'Descargar PDF',
     );
+
+    (host.querySelector('.header-top > .close-btn') as HTMLButtonElement).click();
+    (host.querySelector('.modal-footer .footer-close-btn') as HTMLButtonElement).click();
+    expect(closedSpy).toHaveBeenCalledTimes(2);
   });
 
   it('shows loading spinner and hides open image link while loading', () => {
@@ -208,7 +261,7 @@ describe('ReceiptViewerModalComponent', () => {
 
     const host = fixture.nativeElement as HTMLElement;
     (host.querySelector('.close-btn') as HTMLButtonElement).click();
-    (host.querySelector('.modal-footer .btn-secondary') as HTMLButtonElement).click();
+    (host.querySelector('.modal-footer .footer-close-btn') as HTMLButtonElement).click();
     (host.querySelector('.modal-backdrop-btn') as HTMLButtonElement).click();
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
 
