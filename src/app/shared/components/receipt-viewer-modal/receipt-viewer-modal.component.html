@@ -14,44 +14,21 @@
     aria-labelledby="receipt-viewer-title"
   >
     <header class="modal-header">
-      <div class="header-meta">
-        <div class="title-row">
+      <div class="header-top">
+        <div class="header-meta">
           <h2 id="receipt-viewer-title" class="modal-title">{{ title() }}</h2>
-          @if (isPdf()) {
-            <span class="pdf-badge">PDF</span>
+          @if (subtitle() || amount()) {
+            <div class="header-details">
+              @if (subtitle(); as subtitleText) {
+                <span>{{ subtitleText }}</span>
+              }
+              @if (amount(); as amountText) {
+                <span class="header-amount">{{ amountText }}</span>
+              }
+            </div>
           }
         </div>
-        @if (subtitle() || amount()) {
-          <div class="header-details">
-            @if (subtitle(); as subtitleText) {
-              <span>{{ subtitleText }}</span>
-            }
-            @if (amount(); as amountText) {
-              <span class="header-amount">{{ amountText }}</span>
-            }
-          </div>
-        }
-      </div>
 
-      <div class="header-actions">
-        @if (hasValidPdfUrl() && !isMobileViewport()) {
-          <a
-            class="btn-secondary header-action-btn"
-            [href]="imageUrl()"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Abrir en pestaña nueva
-          </a>
-          <button
-            type="button"
-            class="btn-primary header-action-btn"
-            [disabled]="isDownloading()"
-            (click)="onDownloadPdf()"
-          >
-            {{ isDownloading() ? 'Descargando...' : 'Descargar PDF' }}
-          </button>
-        }
         <button type="button" class="close-btn" aria-label="Cerrar" (click)="onClose()">×</button>
       </div>
     </header>
@@ -87,16 +64,6 @@
                 <line x1="8" y1="17" x2="13" y2="17" />
               </svg>
               <strong class="pdf-mobile-label">Comprobante en PDF</strong>
-              @if (subtitle() || amount()) {
-                <p class="pdf-mobile-meta">
-                  @if (subtitle(); as subtitleText) {
-                    <span>{{ subtitleText }}</span>
-                  }
-                  @if (amount(); as amountText) {
-                    <span class="header-amount"> {{ amountText }}</span>
-                  }
-                </p>
-              }
               <div class="pdf-mobile-actions">
                 <a
                   class="btn-primary pdf-mobile-btn"
@@ -142,17 +109,41 @@
     }
 
     <footer class="modal-footer">
-      @if (!isPdf() && !loading() && !activeError() && imageUrl(); as openUrl) {
-        <a
-          class="btn-link"
-          [href]="openUrl"
-          target="_blank"
-          rel="noopener noreferrer"
+      @if (hasValidPdfUrl() && !isMobileViewport()) {
+        <button
+          type="button"
+          class="btn-secondary footer-download-btn"
+          [disabled]="isDownloading()"
+          (click)="onDownloadPdf()"
         >
-          Abrir imagen
-        </a>
+          {{ isDownloading() ? 'Descargando...' : 'Descargar PDF' }}
+        </button>
       }
-      <button type="button" class="btn-secondary" (click)="onClose()">Cerrar</button>
+
+      <div class="footer-right-actions">
+        @if (hasValidPdfUrl() && !isMobileViewport()) {
+          <a
+            class="btn-link"
+            [href]="imageUrl()"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Abrir en pestaña nueva
+          </a>
+        } @else if (!isPdf() && !loading() && !activeError() && imageUrl(); as openUrl) {
+          <a
+            class="btn-link"
+            [href]="openUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Abrir imagen
+          </a>
+        }
+        <button type="button" class="btn-secondary footer-close-btn" (click)="onClose()">
+          Cerrar
+        </button>
+      </div>
     </footer>
   </section>
 </div>
